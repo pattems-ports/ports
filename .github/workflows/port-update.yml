@@ -1,0 +1,342 @@
+# Update one port to a new upstream version, test it with poudriere, and
+# open a pull request with the results and a draft for Bugzilla.
+#
+# update:    tools/port-update.py bumps the version; in a FreeBSD VM,
+#            make makesum, portlint, the port's direct dependents, and the
+#            ports patch (git format-patch against git.FreeBSD.org main).
+# testport:  poudriere testport -b latest in a 15.1 and a 14.5 jail, in
+#            parallel; then the direct dependents with bulk -t.
+# pr:        pushes update/<cat>-<port>-<version>, puts the ports patch on
+#            a release of the same name, opens (or updates) the PR.
+#
+# Started by check.yml, or by hand.
+name: Port update
+
+run-name: Port update ${{ inputs.origin }} ${{ inputs.version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      origin:
+        description: Port origin from updates.toml (e.g. biology/py-goatools)
+        required: true
+      version:
+        description: New upstream version
+        required: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: port-update-${{ inputs.origin }}-${{ inputs.version }}
+  cancel-in-progress: false
+
+env:
+  ORIGIN: ${{ inputs.origin }}
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      old_version: ${{ steps.update.outputs.old_version }}
+      slug: ${{ steps.update.outputs.slug }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Bump the version
+        id: update
+        run: |
+          # Its key=value outputs also go to port-info.env, for the VM steps.
+          python3 -I tools/port-update.py "$ORIGIN" "$VERSION" | tee port-info.env
+          cat commit-msg.txt
+          git diff
+
+      - name: Start the FreeBSD VM
+        timeout-minutes: 30
+        uses: vmactions/freebsd-vm@v1.6.0
+        with:
+          release: "15.1-zfs"
+          usesh: true
+          sync: rsync
+          copyback: false
+          envs: ORIGIN VERSION
+          # The same prepare script as the testport jobs (keep them
+          # identical), so all three restore one cached image.
+          cache-after-prepare: true
+          cache-after-prepare-key-suffix: pkgs-2026-12
+          prepare: |
+            pkg install -y poudriere git portlint
+            cat > /usr/local/etc/poudriere.conf <<'EOF'
+            ZPOOL=zroot
+            BASEFS=/usr/local/poudriere
+            FREEBSD_HOST=https://download.FreeBSD.org
+            RESOLV_CONF=/etc/resolv.conf
+            DISTFILES_CACHE=/usr/local/poudriere/distfiles
+            ALLOW_MAKE_JOBS=yes
+            EOF
+            poudriere jail -c -j 151amd64 -v 15.1-RELEASE -a amd64 -m http
+            poudriere jail -c -j 145amd64 -v 14.5-RELEASE -a amd64 -m http
+          run: |
+            set -eu
+            git clone -q --depth 1 https://github.com/freebsd/freebsd-ports.git "$HOME/ports"
+            echo "ports tree: $(git -C "$HOME/ports" log -1 --format='%h %cs')"
+
+      - name: makesum, portlint
+        timeout-minutes: 20
+        shell: freebsd {0}
+        run: |
+          set -eu
+          P=$HOME/ports
+          rm -rf "$P/$ORIGIN" && cp -R "$ORIGIN" "$P/$ORIGIN"
+          mkdir -p "$HOME/distfiles"
+          export PORTSDIR=$P DISTDIR=$HOME/distfiles
+          make -C "$P/$ORIGIN" BATCH=yes makesum
+          cp "$P/$ORIGIN/distinfo" "$ORIGIN/distinfo"
+          cat "$ORIGIN/distinfo"
+          portlint -AC "$P/$ORIGIN" > portlint.txt 2>&1 || true
+          cat portlint.txt
+
+      # The Bugzilla attachment, made the way tools/fbsd-format-patch.sh
+      # does on a FreeBSD machine: a git format-patch against the tip of
+      # ports main (git.FreeBSD.org), committed as the maintainer. And the
+      # ports that depend on this one directly.
+      - name: Ports patch, dependents
+        timeout-minutes: 20
+        shell: freebsd {0}
+        run: |
+          set -eu
+          pat=$(printf '%s' "$ORIGIN" | sed 's/[.+]/\\&/g')
+          grep -rlE --include='Makefile*' ":${pat}([@:[:space:]\\\\]|\$)" "$HOME/ports" |
+              sed "s#^$HOME/ports/##; s#/Makefile.*##" | grep -vxF "$ORIGIN" | sort -u > dependents.txt || true
+          echo "direct dependents: $(wc -l < dependents.txt)"; cat dependents.txt
+          W=$HOME/fp
+          rm -rf "$W" && mkdir -p "$W/ports" "$W/out"
+          git -C "$W/ports" init -q
+          git -C "$W/ports" remote add origin https://git.FreeBSD.org/ports.git
+          git -C "$W/ports" fetch -q --depth 1 --filter=blob:none origin main
+          git -C "$W/ports" sparse-checkout set --no-cone "/$ORIGIN/"
+          git -C "$W/ports" checkout -q FETCH_HEAD
+          rm -rf "$W/ports/$ORIGIN" && cp -R "$ORIGIN" "$W/ports/$ORIGIN"
+          if grep -rlI "$(printf '\r')" "$W/ports/$ORIGIN" commit-msg.txt; then
+            echo "CR in the port or the commit message" >&2; exit 1
+          fi
+          git -C "$W/ports" add -A "$ORIGIN"
+          git -C "$W/ports" -c user.name=Pattems -c user.email=patrick@crandol.com commit -q -F "$PWD/commit-msg.txt"
+          git -C "$W/ports" format-patch -q -1 -o "$W/out"
+          echo "base=$(git -C "$W/ports" rev-parse --short=12 HEAD~1)" | tee -a port-info.env
+          cp "$W/out"/*.patch .
+          ls -l ./*.patch
+
+      - name: Fetch the updated port
+        if: always()
+        run: |
+          rsync -a --delete -e ssh "freebsd:$GITHUB_WORKSPACE/$ORIGIN/" "$ORIGIN/" || true
+          for f in portlint.txt dependents.txt commit-msg.txt port-info.env; do
+            scp -q "freebsd:$GITHUB_WORKSPACE/$f" . 2>/dev/null || echo "no $f"
+          done
+          scp -q "freebsd:$GITHUB_WORKSPACE/0001-*.patch" . 2>/dev/null || echo "no patch"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: port
+          path: |
+            ${{ inputs.origin }}/
+            portlint.txt
+            dependents.txt
+            commit-msg.txt
+            port-info.env
+            0001-*.patch
+          if-no-files-found: ignore
+
+  testport:
+    needs: update
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        jail: ["151amd64", "145amd64"]
+    env:
+      JAIL: ${{ matrix.jail }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: port
+
+      - name: Start the FreeBSD VM
+        timeout-minutes: 45
+        uses: vmactions/freebsd-vm@v1.6.0
+        with:
+          release: "15.1-zfs"
+          usesh: true
+          sync: rsync
+          copyback: false
+          envs: ORIGIN VERSION JAIL
+          # poudriere and both jails are baked into the cached VM image. The
+          # same prepare script as the update job (keep them identical), so
+          # all three restore one image.
+          cache-after-prepare: true
+          cache-after-prepare-key-suffix: pkgs-2026-12
+          prepare: |
+            pkg install -y poudriere git portlint
+            cat > /usr/local/etc/poudriere.conf <<'EOF'
+            ZPOOL=zroot
+            BASEFS=/usr/local/poudriere
+            FREEBSD_HOST=https://download.FreeBSD.org
+            RESOLV_CONF=/etc/resolv.conf
+            DISTFILES_CACHE=/usr/local/poudriere/distfiles
+            ALLOW_MAKE_JOBS=yes
+            EOF
+            poudriere jail -c -j 151amd64 -v 15.1-RELEASE -a amd64 -m http
+            poudriere jail -c -j 145amd64 -v 14.5-RELEASE -a amd64 -m http
+          run: |
+            set -eu
+            # After the jails: their dataset is mounted over /usr/local/poudriere.
+            mkdir -p /usr/local/poudriere/distfiles
+            git clone -q --depth 1 https://github.com/freebsd/freebsd-ports.git "$HOME/ports"
+            echo "ports tree: $(git -C "$HOME/ports" log -1 --format='%h %cs')"
+            rm -rf "$HOME/ports/$ORIGIN" && cp -R "$ORIGIN" "$HOME/ports/$ORIGIN"
+            poudriere ports -c -p ci -m null -M "$HOME/ports"
+            poudriere jail -l
+
+      - name: poudriere testport (${{ matrix.jail }})
+        timeout-minutes: 120
+        shell: freebsd {0}
+        run: |
+          set -eu
+          t0=$(date +%s)
+          poudriere testport -j "$JAIL" -p ci -b latest -o "$ORIGIN" > testport.log 2>&1 &
+          pid=$!
+          n=0
+          while kill -0 $pid 2>/dev/null; do
+            sleep 15
+            n=$((n + 1))
+            if [ $((n % 20)) -eq 0 ] && kill -0 $pid 2>/dev/null; then
+              echo "$(date -u +%H:%M) $(grep -E '^\[[0-9:]+\]' testport.log | tail -1 | cut -c1-120)"
+            fi
+          done
+          rc=0
+          wait $pid || rc=$?
+          # The port is built last; anything before it is a dependency
+          # that -b latest couldn't fetch.
+          L=/usr/local/poudriere/data/logs/bulk/$JAIL-ci/latest/logs
+          log=$(ls -t "$L"/*.log 2>/dev/null | head -1 || true)
+          [ -n "$log" ] && cp "$log" port-build.log
+          {
+            echo "$JAIL: poudriere testport exit $rc after $(( ($(date +%s) - t0) / 60 )) min"
+            grep -E 'Warning:|Error:|=> |check-plist|stage-qa' port-build.log 2>/dev/null | grep -v '^=> SHA256' | tail -15 || true
+          } | tee result.txt
+          tail -15 testport.log
+          [ $rc -eq 0 ]
+
+      - name: Direct dependents (${{ matrix.jail }})
+        timeout-minutes: 90
+        shell: freebsd {0}
+        run: |
+          set -eu
+          n=$(wc -l < dependents.txt | tr -d ' ')
+          [ "$n" -gt 0 ] || { echo "no dependents"; exit 0; }
+          if [ "$n" -gt 15 ]; then
+            echo "$JAIL: $n direct dependents, too many to build here; not built" | tee deps.txt
+            exit 0
+          fi
+          rc=0
+          poudriere bulk -j "$JAIL" -p ci -b latest -t $(cat dependents.txt) > bulk.log 2>&1 || rc=$?
+          {
+            echo "$JAIL: bulk -t of $n direct dependents exit $rc"
+            grep -E 'Built|Failed|Skipped|Ignored' bulk.log | tail -10 || true
+          } | tee deps.txt
+          [ $rc -eq 0 ]
+
+      - name: Fetch the results
+        if: always()
+        run: |
+          for f in testport.log port-build.log result.txt bulk.log deps.txt; do
+            scp -q "freebsd:$GITHUB_WORKSPACE/$f" "${{ matrix.jail }}-$f" 2>/dev/null || echo "no $f"
+          done
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: testport-${{ matrix.jail }}
+          path: ${{ matrix.jail }}-*
+          if-no-files-found: ignore
+
+  pr:
+    needs: [update, testport]
+    if: always() && needs.update.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          path: results
+
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OLD: ${{ needs.update.outputs.old_version }}
+          SLUG: ${{ needs.update.outputs.slug }}
+          TESTPORT: ${{ needs.testport.result }}
+        run: |
+          set -eu
+          branch="update/$SLUG-$VERSION"
+          tag="$SLUG-$VERSION"
+          # The updated port on top of the current main (a branch from an
+          # older main would carry older workflow files, which this token
+          # may not push).
+          git fetch -q origin main
+          git checkout -q -B "$branch" FETCH_HEAD
+          rm -rf "$ORIGIN" && cp -R "results/port/$ORIGIN" "$ORIGIN"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A "$ORIGIN"
+          git commit -q -m "$ORIGIN: Update to $VERSION"
+          git push -q -f origin "$branch"
+          export RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          # The ports patch goes on a release of its own, for a stable link.
+          # gh uploads to a draft and then publishes it; a network error can
+          # fail the command after the release went live, or leave a draft
+          # behind. Check which happened before trying again.
+          . results/port/port-info.env
+          patch_file=$(ls results/port/0001-*.patch 2>/dev/null | head -1 || true)
+          export PATCH_LINE="no ports patch (the update job failed before making it)"
+          if [ -n "$patch_file" ]; then
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+              gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber "$patch_file"
+            else
+              ok=false
+              for attempt in 1 2 3; do
+                gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$(git rev-parse HEAD)" \
+                    --title "$ORIGIN $VERSION (ports patch)" \
+                    --notes "Ports patch for $ORIGIN $VERSION, against ports main $base. PR: branch $branch." \
+                    "$patch_file" && { ok=true; break; }
+                sleep 60
+                if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > /dev/null 2>&1; then
+                  ok=true; break
+                fi
+                for id in $(gh api "repos/$GITHUB_REPOSITORY/releases" \
+                    --jq ".[] | select(.draft and .tag_name == \"$tag\") | .id"); do
+                  gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id" || true
+                done
+                echo "Attempt $attempt failed; retrying."
+              done
+              $ok
+            fi
+            patch_name=$(basename "$patch_file")
+            PATCH_LINE="[$patch_name]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag/$patch_name), against ports main $base (git format-patch made on FreeBSD)"
+          fi
+          python3 -I tools/pr-body.py results > pr-body.md
+          cat pr-body.md
+          if gh pr view "$branch" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh pr edit "$branch" --repo "$GITHUB_REPOSITORY" --body-file pr-body.md
+          else
+            gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
+                --title "$ORIGIN: Update to $VERSION" --body-file pr-body.md
+          fi

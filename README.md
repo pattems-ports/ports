@@ -1,0 +1,37 @@
+# pattems-ports/ports
+
+FreeBSD ports maintained by Pattems, with automated update checks. The
+categories sit at the top level, so the repository can serve as a
+poudriere overlay:
+
+```sh
+poudriere ports -c -p pattems -m git+https -U https://github.com/pattems-ports/ports.git -B main
+poudriere bulk -j <jail> -p <tree> -O pattems <origin>
+```
+
+`main` holds each port as it should be in the ports tree: the same as
+FreeBSD ports main, or newer when an update has been merged here but not
+committed there yet.
+
+## How it works
+
+- **`updates.toml`** lists the ports and where their releases come from.
+- **`check.yml`** (daily, and by hand) runs `tools/check.py`:
+  - imports a newly listed port from ports main;
+  - replaces our copy with ports main's when ports main has caught up with
+    it or moved past it (`sync.tsv` records the ports-main tree of the
+    last sync);
+  - starts `port-update.yml` for every port with a newer upstream release;
+  - lists what is waiting to be filed, and fails when an earlier update run
+    failed.
+- **`port-update.yml`** (inputs: origin, version) bumps the port, runs
+  `make makesum` and portlint on FreeBSD, makes the ports patch with
+  `git format-patch` against git.FreeBSD.org main, testports it on 15.1
+  and 14.5 (`-b latest`), builds the direct dependents, and opens a pull
+  request with the results and a draft for Bugzilla. The patch is attached
+  to a release named `<cat>-<port>-<version>`.
+
+Nothing is sent to Bugzilla or upstream. After review: merge the PR, file
+it, then record `filed = { version = "...", bug = ... }` in `updates.toml`.
+
+To pause a port, set `hold = "reason"` in its `updates.toml` entry.

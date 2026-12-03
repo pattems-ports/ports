@@ -1,0 +1,23 @@
+# How tools/check.py finds new versions, one table per port origin.
+#
+#   source   where releases come from: "pypi"
+#   name     the project's name there
+#   ignore   optional regex: upstream versions to skip
+#   hold     optional reason: report new versions but start no update
+#   changes  optional changelog URL; {version} is replaced
+#   filed    after filing an update: { version = "1.2.3", bug = 300000 }
+#
+# A port is imported from ports main by the first check after it is added
+# here.
+
+["biology/py-goatools"]
+source = "pypi"
+name = "goatools"
+
+["www/py-flask-assets"]
+source = "pypi"
+name = "Flask-Assets"
+
+["www/py-wsgiproxy2"]
+source = "pypi"
+name = "WSGIProxy2"
