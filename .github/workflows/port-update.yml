@@ -9,10 +9,14 @@
 # pr:        pushes update/<cat>-<port>-<version>, puts the ports patch on
 #            a release of the same name, opens (or updates) the PR.
 #
-# Started by check.yml, or by hand.
+# Started by check.yml, or by hand. A test run (input test) takes the
+# port's current version and leaves the Makefile alone; everything else
+# runs, but the pr job only writes the PR body to the run summary: no
+# branch, release or PR. Its run name ends in "(test)", which check.py
+# never matches.
 name: Port update
 
-run-name: Port update ${{ inputs.origin }} ${{ inputs.version }}
+run-name: Port update ${{ inputs.origin }} ${{ inputs.version }}${{ inputs.test && ' (test)' || '' }}
 
 on:
   workflow_dispatch:
@@ -21,20 +25,25 @@ on:
         description: Port origin from updates.toml (e.g. biology/py-goatools)
         required: true
       version:
-        description: New upstream version
+        description: New upstream version (for a test, the current one)
         required: true
+      test:
+        description: Test run, no branch, release or PR
+        type: boolean
+        default: false
 
 permissions:
   contents: write
   pull-requests: write
 
 concurrency:
-  group: port-update-${{ inputs.origin }}-${{ inputs.version }}
+  group: port-update-${{ inputs.origin }}-${{ inputs.version }}-${{ inputs.test }}
   cancel-in-progress: false
 
 env:
   ORIGIN: ${{ inputs.origin }}
   VERSION: ${{ inputs.version }}
+  TEST: ${{ inputs.test }}
 
 jobs:
   update:
@@ -50,7 +59,9 @@ jobs:
         id: update
         run: |
           # Its key=value outputs also go to port-info.env, for the VM steps.
-          python3 -I tools/port-update.py "$ORIGIN" "$VERSION" | tee port-info.env
+          flags=""
+          [ "$TEST" = true ] && flags="--test"
+          python3 -I tools/port-update.py $flags "$ORIGIN" "$VERSION" | tee port-info.env
           cat commit-msg.txt
           git diff
 
@@ -132,7 +143,8 @@ jobs:
             echo "CR in the port or the commit message" >&2; exit 1
           fi
           git -C "$W/ports" add -A "$ORIGIN"
-          git -C "$W/ports" -c user.name=Pattems -c user.email=patrick@crandol.com commit -q -F "$PWD/commit-msg.txt"
+          # --allow-empty: a test run of a port that is the same as ports main.
+          git -C "$W/ports" -c user.name=Pattems -c user.email=patrick@crandol.com commit -q --allow-empty -F "$PWD/commit-msg.txt"
           git -C "$W/ports" format-patch -q -1 -o "$W/out"
           echo "base=$(git -C "$W/ports" rev-parse --short=12 HEAD~1)" | tee -a port-info.env
           cp "$W/out"/*.patch .
@@ -295,6 +307,24 @@ jobs:
           TESTPORT: ${{ needs.testport.result }}
         run: |
           set -eu
+          export RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [ "$TEST" = true ]; then
+            # A test run: the body and the ports patch go to the run summary.
+            . results/port/port-info.env
+            export PATCH_LINE="0001-*.patch in the run's port artifact, against ports main ${base:-?}"
+            {
+              echo "## Test run: no branch, release or PR"
+              echo
+              python3 -I tools/pr-body.py results
+              echo
+              echo "### Ports patch"
+              echo
+              echo '```diff'
+              cat results/port/0001-*.patch 2>/dev/null || echo "no ports patch"
+              echo '```'
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           branch="update/$SLUG-$VERSION"
           tag="$SLUG-$VERSION"
           # The updated port on top of the current main (a branch from an
@@ -308,7 +338,6 @@ jobs:
           git add -A "$ORIGIN"
           git commit -q -m "$ORIGIN: Update to $VERSION"
           git push -q -f origin "$branch"
-          export RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           # The ports patch goes on a release of its own, for a stable link.
           # gh uploads to a draft and then publishes it; a network error can
           # fail the command after the release went live, or leave a draft

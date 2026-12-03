@@ -34,4 +34,9 @@ committed there yet.
 Nothing is sent to Bugzilla or upstream. After review: merge the PR, file
 it, then record `filed = { version = "...", bug = ... }` in `updates.toml`.
 
+To try the pipeline without a new release, run `port-update.yml` by hand
+with `test` ticked and the port's current version: everything runs on
+FreeBSD, and the PR body and ports patch go to the run summary instead of
+a branch, release and PR.
+
 To pause a port, set `hold = "reason"` in its `updates.toml` entry.
