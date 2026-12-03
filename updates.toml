@@ -13,11 +13,14 @@
 ["biology/py-goatools"]
 source = "pypi"
 name = "goatools"
+changes = "https://github.com/tanghaibao/goatools/releases/tag/v{version}"
 
 ["www/py-flask-assets"]
 source = "pypi"
 name = "Flask-Assets"
+changes = "https://github.com/miracle2k/flask-assets/blob/{version}/CHANGES"
 
 ["www/py-wsgiproxy2"]
 source = "pypi"
 name = "WSGIProxy2"
+changes = "https://github.com/gawel/WSGIProxy2/blob/{version}/CHANGES.rst"

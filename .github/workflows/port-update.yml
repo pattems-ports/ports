@@ -84,18 +84,26 @@ jobs:
             git clone -q --depth 1 https://github.com/freebsd/freebsd-ports.git "$HOME/ports"
             echo "ports tree: $(git -C "$HOME/ports" log -1 --format='%h %cs')"
 
-      - name: makesum, portlint
+      # The port's patches must still apply to the new version; makepatch
+      # refreshes their offsets (an unchanged patch comes out unchanged).
+      - name: makesum, patches, portlint
         timeout-minutes: 20
         shell: freebsd {0}
         run: |
           set -eu
           P=$HOME/ports
           rm -rf "$P/$ORIGIN" && cp -R "$ORIGIN" "$P/$ORIGIN"
-          mkdir -p "$HOME/distfiles"
-          export PORTSDIR=$P DISTDIR=$HOME/distfiles
+          mkdir -p "$HOME/distfiles" "$HOME/wrk"
+          export PORTSDIR=$P DISTDIR=$HOME/distfiles WRKDIRPREFIX=$HOME/wrk
           make -C "$P/$ORIGIN" BATCH=yes makesum
           cp "$P/$ORIGIN/distinfo" "$ORIGIN/distinfo"
           cat "$ORIGIN/distinfo"
+          if ls "$P/$ORIGIN"/files/patch-* > /dev/null 2>&1; then
+            make -C "$P/$ORIGIN" BATCH=yes patch > patch.log 2>&1 ||
+                { tail -40 patch.log; echo "::error::The patches don't apply to $VERSION"; exit 1; }
+            make -C "$P/$ORIGIN" BATCH=yes makepatch
+            rm -rf "$ORIGIN/files" && cp -R "$P/$ORIGIN/files" "$ORIGIN/files"
+          fi
           portlint -AC "$P/$ORIGIN" > portlint.txt 2>&1 || true
           cat portlint.txt
 
@@ -134,7 +142,7 @@ jobs:
         if: always()
         run: |
           rsync -a --delete -e ssh "freebsd:$GITHUB_WORKSPACE/$ORIGIN/" "$ORIGIN/" || true
-          for f in portlint.txt dependents.txt commit-msg.txt port-info.env; do
+          for f in patch.log portlint.txt dependents.txt commit-msg.txt port-info.env; do
             scp -q "freebsd:$GITHUB_WORKSPACE/$f" . 2>/dev/null || echo "no $f"
           done
           scp -q "freebsd:$GITHUB_WORKSPACE/0001-*.patch" . 2>/dev/null || echo "no patch"
@@ -145,6 +153,7 @@ jobs:
           name: port
           path: |
             ${{ inputs.origin }}/
+            patch.log
             portlint.txt
             dependents.txt
             commit-msg.txt

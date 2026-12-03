@@ -53,6 +53,7 @@ def clone_main(path, origins):
     if not os.path.isdir(os.path.join(path, '.git')):
         os.makedirs(path)
         git('init', '-q', cwd=path)
+        git('config', 'core.autocrlf', 'false', cwd=path)  # ports files are LF
         git('remote', 'add', 'origin', MAIN_URL, cwd=path)
         git('fetch', '-q', '--depth', '1', '--filter=blob:none', 'origin', 'main', cwd=path)
         git('sparse-checkout', 'set', '--no-cone', *[f'/{o}/' for o in origins], cwd=path)
