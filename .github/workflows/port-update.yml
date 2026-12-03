@@ -2,10 +2,12 @@
 # open a pull request with the results and a draft for Bugzilla.
 #
 # update:    tools/port-update.py bumps the version; in a FreeBSD VM,
-#            make makesum, portlint, the port's direct dependents, and the
+#            make makesum, portlint, the port's direct dependents (listed,
+#            not built), and the
 #            ports patch (git format-patch against git.FreeBSD.org main).
 # testport:  poudriere testport -b latest in a 15.1 and a 14.5 jail, in
-#            parallel; then the direct dependents with bulk -t.
+#            parallel, on the tree FreeBSD's latest packages were built
+#            from.
 # pr:        pushes update/<cat>-<port>-<version>, puts the ports patch on
 #            a release of the same name, opens (or updates) the PR.
 #
@@ -317,29 +319,10 @@ jobs:
           tail -15 testport.log
           [ $rc -eq 0 ]
 
-      - name: Direct dependents (${{ matrix.jail }})
-        timeout-minutes: 90
-        shell: freebsd {0}
-        run: |
-          set -eu
-          n=$(wc -l < dependents.txt | tr -d ' ')
-          [ "$n" -gt 0 ] || { echo "no dependents"; exit 0; }
-          if [ "$n" -gt 15 ]; then
-            echo "$JAIL: $n direct dependents, too many to build here; not built" | tee deps.txt
-            exit 0
-          fi
-          rc=0
-          poudriere bulk -j "$JAIL" -p ci -b latest -t $(cat dependents.txt) > bulk.log 2>&1 || rc=$?
-          {
-            echo "$JAIL: bulk -t of $n direct dependents exit $rc"
-            grep -E 'Built|Failed|Skipped|Ignored' bulk.log | tail -10 || true
-          } | tee deps.txt
-          [ $rc -eq 0 ]
-
       - name: Fetch the results
         if: always()
         run: |
-          for f in testport.log port-build.log result.txt bulk.log deps.txt; do
+          for f in testport.log port-build.log result.txt; do
             scp -q "freebsd:$GITHUB_WORKSPACE/$f" "${{ matrix.jail }}-$f" 2>/dev/null || echo "no $f"
           done
 

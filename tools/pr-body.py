@@ -56,7 +56,7 @@ def main(results):
     b.append('- `poudriere testport -b latest`: ' +
              (f'passed on {jails}' if passed else '**FAILED** (see below and the run)'))
     if deps:
-        b.append(f'- Direct dependents, built with it (`bulk -t`): {", ".join(deps)}')
+        b.append(f'- Direct dependents (not built): {", ".join(deps)}')
     if diff is not None:
         b.append('- PyPI requirements: ' + ('unchanged' if not diff else
                                             'changed, check RUN_DEPENDS:'))
@@ -65,9 +65,6 @@ def main(results):
     b += ['', '```']
     for jail, _ in JAILS:
         b.append(text(f'{results}/testport-{jail}/{jail}-result.txt', f'{jail}: no result'))
-        d = text(f'{results}/testport-{jail}/{jail}-deps.txt')
-        if d:
-            b.append(d)
         b.append('')
     b += ['portlint -AC:', text(f'{results}/port/portlint.txt', 'no portlint output'), '```']
 
@@ -77,8 +74,7 @@ def main(results):
     filed = c.get('filed') or {}
     commit = text(f'{results}/port/commit-msg.txt').split('\n')
     if deps:
-        dep_line = (f'Direct dependents built with it on both: {", ".join(deps)}.'
-                    if passed else f'Direct dependents: {", ".join(deps)}.')
+        dep_line = f'Direct dependents: {", ".join(deps)}.'
     elif not new_port:
         dep_line = f'No ports depend on {origin}.'
     else:

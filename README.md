@@ -33,7 +33,8 @@ every tree they use, and the ports patch carries those edits.
 - **`port-update.yml`** (inputs: origin, version) bumps the port, runs
   `make makesum` and portlint on FreeBSD, makes the ports patch with
   `git format-patch` against git.FreeBSD.org main, testports it on 15.1
-  and 14.5 (`-b latest`), builds the direct dependents, and opens a pull
+  and 14.5 (`-b latest`, on the tree FreeBSD's latest packages were built
+  from), lists the direct dependents (not built), and opens a pull
   request with the results and a draft for Bugzilla. The patch is attached
   to a release named `<cat>-<port>-<version>`.
 
