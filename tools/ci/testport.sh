@@ -79,15 +79,20 @@ wait $pid || rc=$?
 
 . /usr/local/etc/poudriere.conf
 L=${POUDRIERE_DATA:-$BASEFS/data}/logs/bulk/$JAIL-$PTREE/latest/logs
-# The port is built last; anything before it is a dependency that -b latest
-# didn't fetch.
-log=$(ls -t "$L"/*.log 2> /dev/null | head -1 || :)
+# The tested port's log (fetched packages get logs too, so not the newest
+# file but the one named after its package); dependencies poudriere built
+# itself (it didn't fetch them) each have a "Finished" line.
+pkgname=$(sed -n 's/^===>  Building packages for //p' "$OUT/testport.log" | tail -1)
+log=""
+[ -n "$pkgname" ] && log=$(ls "$L/$pkgname.log" 2> /dev/null || :)
 [ -n "$log" ] && cp "$log" "$OUT/port-build.log"
-built=$(ls "$L"/*.log 2> /dev/null | wc -l | tr -d ' ')
+built=$(grep -E '\] Finished ' "$OUT/testport.log" | sed 's/.*Finished \([^ ]*\) .*/\1/' | sort -u | tr '\n' ' ')
 {
-	echo "$JAIL: poudriere testport exit $rc after $(( ($(date +%s) - t0) / 60 )) min, $built package(s) built"
+	echo "$JAIL: poudriere testport exit $rc after $(( ($(date +%s) - t0) / 60 )) min"
 	echo "$tree"
-	grep -E 'Package fetch:' "$OUT/testport.log" | sed 's/^\[[^]]*\] *//' | sort -u | head -5 || :
+	echo "dependencies built (not fetched): ${built:-none}"
+	grep -E 'Package fetch: (Will fetch [0-9]+ packages|Skipping)' "$OUT/testport.log" |
+	    sed 's/^\[[^]]*\] *//' | sort -u | head -8 || :
 	grep -E 'Warning:|Error|^=> |pkg-plist issues' "$OUT/port-build.log" 2> /dev/null |
 	    grep -v '^=> SHA256' | tail -15 || :
 } | tee "$OUT/result.txt"
