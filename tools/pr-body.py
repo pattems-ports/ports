@@ -14,7 +14,15 @@ import urllib.error
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I
 import portlib  # noqa: E402
 
-JAILS = (('151amd64', '15.1-RELEASE'), ('145amd64', '14.5-RELEASE'))
+def jails(results):
+    """(jail, release) of the testport jobs, from their artifacts
+    (testport-151amd64 -> 15.1-RELEASE), newest first."""
+    out = []
+    for d in sorted(os.listdir(results), reverse=True):
+        m = re.fullmatch(r'testport-((\d\d)(\d+)amd64)', d)
+        if m:
+            out.append((m.group(1), f'{m.group(2)}.{m.group(3)}-RELEASE'))
+    return out
 
 
 def text(path, default=''):
@@ -45,7 +53,8 @@ def main(results):
     origin, version, old = e['ORIGIN'], e['VERSION'], e['OLD']
     c = portlib.load_config()[origin]
     passed = e['TESTPORT'] == 'success'
-    jails = ' and '.join(r.split('-')[0] for _, r in JAILS)
+    tested = jails(results)
+    on = ' and '.join(r.split('-')[0] for _, r in tested)
     deps = text(f'{results}/port/dependents.txt').split()
     diff = requires_diff(c, old, version)
 
@@ -54,7 +63,7 @@ def main(results):
     if env_file(f'{results}/port/port-info.env').get('new_port') == '1':
         b[0] += ' Not in the ports tree yet: the ports patch adds it.'
     b.append('- `poudriere testport -b latest`: ' +
-             (f'passed on {jails}' if passed else '**FAILED** (see below and the run)'))
+             (f'passed on {on}' if passed else '**FAILED** (see below and the run)'))
     if deps:
         b.append(f'- Direct dependents (not built): {", ".join(deps)}')
     if diff is not None:
@@ -63,7 +72,7 @@ def main(results):
     if diff:
         b += ['', '```diff', *diff, '```']
     b += ['', '```']
-    for jail, _ in JAILS:
+    for jail, _ in tested:
         b.append(text(f'{results}/testport-{jail}/{jail}-result.txt', f'{jail}: no result'))
         b.append('')
     b += ['portlint -AC:', text(f'{results}/port/portlint.txt', 'no portlint output'), '```']
@@ -79,8 +88,8 @@ def main(results):
         dep_line = f'No ports depend on {origin}.'
     else:
         dep_line = ''
-    tested = [f'Tested: poudriere testport on {" and ".join(r for _, r in JAILS)} amd64',
-              f'({e["RUN_URL"]}).'] + ([dep_line] if dep_line else [])
+    tested_lines = [f'Tested: poudriere testport on {" and ".join(r for _, r in tested)} amd64',
+                    f'({e["RUN_URL"]}).'] + ([dep_line] if dep_line else [])
     what = f'{origin} {version}' if new_port else f'{origin}: Update to {version}'
     b += ['', '### Draft for Bugzilla', '']
     if filed.get('bug'):
@@ -105,7 +114,7 @@ def main(results):
         b.append(f'Update to {version}.')
         if len(commit) > 2:
             b += ['', *commit[2:]]
-    b += ['', *tested, '```']
+    b += ['', *tested_lines, '```']
     print('\n'.join(b))
 
 

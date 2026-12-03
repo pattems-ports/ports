@@ -5,7 +5,9 @@
 #            make makesum, portlint, the port's direct dependents (listed,
 #            not built), and the
 #            ports patch (git format-patch against git.FreeBSD.org main).
-# testport:  poudriere testport -b latest in a 15.1 and a 14.5 jail, in
+# testport:  poudriere testport -b latest (tools/ci/testport.sh) in a jail
+#            per major version, at the release FreeBSD's packages are built
+#            on (tools/ci/builders.sh; 15.1 and 14.4 as of 2026-12), in
 #            parallel, on the tree FreeBSD's latest packages were built
 #            from.
 # pr:        pushes update/<cat>-<port>-<version>, puts the ports patch on
@@ -55,16 +57,27 @@ jobs:
       old_version: ${{ steps.update.outputs.old_version }}
       slug: ${{ steps.update.outputs.slug }}
       cache_suffix: ${{ steps.cache.outputs.suffix }}
+      jails: ${{ steps.builders.outputs.jails }}
+      create: ${{ steps.builders.outputs.create }}
     steps:
       - uses: actions/checkout@v7
 
-      # The cached VM image (poudriere and both jails, at the patch level of
-      # the day it was made) is rebuilt on the first run of each month. The
-      # testport jobs use this job's key, so all three always match. The
-      # key doesn't cover the prepare script: bump img<N> when it changes.
+      # The jails: the releases FreeBSD's latest packages are built on (the
+      # oldest supported minor release of each major version), so testport
+      # -b latest can fetch every dependency. They move by themselves when
+      # the package builders do.
+      - name: Package builder releases
+        id: builders
+        run: sh tools/ci/builders.sh 15 14 | tee -a "$GITHUB_OUTPUT"
+
+      # The cached VM image (poudriere and the jails, at the patch level of
+      # the day it was made) is rebuilt on the first run of each month, and
+      # whenever the prepare script changes (vmactions hashes it into the
+      # key, with the jail list written into it). The testport jobs use this
+      # job's values, so all three restore one image.
       - name: VM cache key
         id: cache
-        run: echo "suffix=img2-$(date -u +%Y-%m)" | tee -a "$GITHUB_OUTPUT"
+        run: echo "suffix=pkgs-$(date -u +%Y-%m)" | tee -a "$GITHUB_OUTPUT"
 
       - name: Bump the version
         id: update
@@ -99,8 +112,9 @@ jobs:
             DISTFILES_CACHE=/usr/local/poudriere/distfiles
             ALLOW_MAKE_JOBS=yes
             EOF
-            poudriere jail -c -j 151amd64 -v 15.1-RELEASE -a amd64 -m http
-            poudriere jail -c -j 145amd64 -v 14.5-RELEASE -a amd64 -m http
+            echo "${{ steps.builders.outputs.create }}" | tr ';' '\n' | while read -r jail release; do
+              poudriere jail -c -j "$jail" -v "$release" -a amd64 -m http
+            done
           run: |
             set -eu
             git clone -q --depth 1 https://github.com/freebsd/freebsd-ports.git "$HOME/ports"
@@ -218,7 +232,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        jail: ["151amd64", "145amd64"]
+        jail: ${{ fromJSON(needs.update.outputs.jails) }}
     env:
       JAIL: ${{ matrix.jail }}
     steps:
@@ -242,7 +256,7 @@ jobs:
           sync: rsync
           copyback: false
           envs: ORIGIN VERSION JAIL
-          # poudriere and both jails are baked into the cached VM image. The
+          # poudriere and the jails are baked into the cached VM image. The
           # same prepare script as the update job (keep them identical), so
           # all three restore one image.
           cache-after-prepare: true
@@ -257,68 +271,22 @@ jobs:
             DISTFILES_CACHE=/usr/local/poudriere/distfiles
             ALLOW_MAKE_JOBS=yes
             EOF
-            poudriere jail -c -j 151amd64 -v 15.1-RELEASE -a amd64 -m http
-            poudriere jail -c -j 145amd64 -v 14.5-RELEASE -a amd64 -m http
+            echo "${{ needs.update.outputs.create }}" | tr ';' '\n' | while read -r jail release; do
+              poudriere jail -c -j "$jail" -v "$release" -a amd64 -m http
+            done
           run: |
             set -eu
             # After the jails: their dataset is mounted over /usr/local/poudriere.
             mkdir -p /usr/local/poudriere/distfiles
-            # The tree at the commit FreeBSD's latest packages for this
-            # jail were built from (ports_top_git_hash): -b latest then
-            # fetches the dependencies instead of rebuilding every one whose
-            # version moved since. Current main if that can't be had.
-            major=$(echo "$JAIL" | cut -c1-2)
-            hash=$(fetch -qo - "https://pkg.FreeBSD.org/FreeBSD:$major:amd64/latest/packagesite.pkg" |
-                tar -xOf - packagesite.yaml | head -1 |
-                sed -n 's/.*"ports_top_git_hash":"\([0-9a-f]*\)".*/\1/p') || hash=""
-            git init -q "$HOME/ports"
-            git -C "$HOME/ports" remote add origin https://github.com/freebsd/freebsd-ports.git
-            if [ -n "$hash" ] && git -C "$HOME/ports" fetch -q --depth 1 origin "$hash"; then
-              tree="$JAIL: ports tree $(echo "$hash" | cut -c1-12), the commit of FreeBSD:$major:amd64 latest packages"
-            else
-              git -C "$HOME/ports" fetch -q --depth 1 origin main
-              tree="$JAIL: ports tree main (the latest packages' commit wasn't available)"
-            fi
-            git -C "$HOME/ports" checkout -q FETCH_HEAD
-            # In $HOME: the workspace is re-synced from the runner before
-            # each later step.
-            echo "$tree" | tee "$HOME/tree.txt"
-            rm -rf "$HOME/ports/$ORIGIN" && cp -R "$ORIGIN" "$HOME/ports/$ORIGIN"
-            # UIDs/GIDs and the category Makefile, when the port needs them.
-            python3 -I tools/tree-edits.py "$ORIGIN" "$HOME/ports"
-            poudriere ports -c -p ci -m null -M "$HOME/ports"
             poudriere jail -l
 
+      # tools/ci/testport.sh, which also runs on any FreeBSD machine with
+      # poudriere (see its header). Its results land in the workspace, in
+      # this same step, and are fetched by the next one.
       - name: poudriere testport (${{ matrix.jail }})
         timeout-minutes: 120
         shell: freebsd {0}
-        run: |
-          set -eu
-          t0=$(date +%s)
-          poudriere testport -j "$JAIL" -p ci -b latest -o "$ORIGIN" > testport.log 2>&1 &
-          pid=$!
-          n=0
-          while kill -0 $pid 2>/dev/null; do
-            sleep 15
-            n=$((n + 1))
-            if [ $((n % 20)) -eq 0 ] && kill -0 $pid 2>/dev/null; then
-              echo "$(date -u +%H:%M) $(grep -E '^\[[0-9:]+\]' testport.log | tail -1 | cut -c1-120)"
-            fi
-          done
-          rc=0
-          wait $pid || rc=$?
-          # The port is built last; anything before it is a dependency
-          # that -b latest couldn't fetch.
-          L=/usr/local/poudriere/data/logs/bulk/$JAIL-ci/latest/logs
-          log=$(ls -t "$L"/*.log 2>/dev/null | head -1 || true)
-          [ -n "$log" ] && cp "$log" port-build.log
-          {
-            echo "$JAIL: poudriere testport exit $rc after $(( ($(date +%s) - t0) / 60 )) min"
-            cat "$HOME/tree.txt"
-            grep -E 'Warning:|Error|^=> |pkg-plist issues' port-build.log 2>/dev/null | grep -v '^=> SHA256' | tail -15 || true
-          } | tee result.txt
-          tail -15 testport.log
-          [ $rc -eq 0 ]
+        run: sh tools/ci/testport.sh
 
       - name: Fetch the results
         if: always()

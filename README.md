@@ -32,9 +32,12 @@ every tree they use, and the ports patch carries those edits.
     failed.
 - **`port-update.yml`** (inputs: origin, version) bumps the port, runs
   `make makesum` and portlint on FreeBSD, makes the ports patch with
-  `git format-patch` against git.FreeBSD.org main, testports it on 15.1
-  and 14.5 (`-b latest`, on the tree FreeBSD's latest packages were built
-  from), lists the direct dependents (not built), and opens a pull
+  `git format-patch` against git.FreeBSD.org main, testports it with
+  `-b latest` on the releases FreeBSD's packages are built on (15.1 and
+  14.4 as of 2026-12, read from the package repos by
+  `tools/ci/builders.sh`), on the tree those packages were built from
+  (`tools/ci/testport.sh`, which also runs on any FreeBSD machine with
+  poudriere), lists the direct dependents (not built), and opens a pull
   request with the results and a draft for Bugzilla. The patch is attached
   to a release named `<cat>-<port>-<version>`.
 
