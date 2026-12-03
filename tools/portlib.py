@@ -27,6 +27,12 @@ def load_config():
             raise SystemExit(f'updates.toml: {origin}: source must be one of {list(SOURCES)}')
         if not c.get(SOURCES[c['source']]):
             raise SystemExit(f'updates.toml: {origin}: no {SOURCES[c["source"]]}')
+        rx = c.get('review_exclude', [])
+        if not isinstance(rx, list) or any(
+                not isinstance(p, str) or not p or p.startswith('/') or '..' in p
+                or re.search(r'\s', p) for p in rx):
+            raise SystemExit(f'updates.toml: {origin}: review_exclude must be a list of '
+                             f'paths inside the port')
         u = c.get('user')
         if u is not None:
             if not USER_RE.match(u.get('name', '')):

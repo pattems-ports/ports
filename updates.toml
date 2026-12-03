@@ -8,8 +8,11 @@
 #   hold        optional reason: report new versions but start no update
 #   changes     optional changelog URL; {version} is replaced
 #   filed       after filing: { version = "1.2.3", bug = 300000 }, plus
-#               attachment = <id> to have the next PR say which one to
-#               obsolete
+#               attachment = <id> or [<id>, ...] to have the next PR say
+#               which ones to obsolete
+#   review_exclude  optional paths inside the port (e.g.
+#               ["files/packagejsons/"]): the update job also makes the
+#               ports patch without them, as a second attachment for review
 #   [<origin>.user]  a user and group the port adds to UIDs/GIDs:
 #               name, gecos, home (tools/tree-edits.py picks the number)
 #

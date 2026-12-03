@@ -93,15 +93,25 @@ def main(results):
     what = f'{origin} {version}' if new_port else f'{origin}: Update to {version}'
     b += ['', '### Draft for Bugzilla', '']
     if filed.get('bug'):
-        obs = (f', obsoleting attachment {filed["attachment"]}'
-               if filed.get('attachment') else '')
+        att = filed.get('attachment')
+        att = [att] if isinstance(att, int) else list(att or [])
+        obs = ''
+        if att:
+            obs = (', obsoleting attachment' + ('s ' if len(att) > 1 else ' ')
+                   + ', '.join(str(a) for a in att))
         b.append(f'- **Attach to bug {filed["bug"]}**{obs} (filed at {filed.get("version")})')
     else:
         comment = mk_comment(f'{results}/port/{origin}/Makefile')
         b.append(f'- **Summary:** [NEW PORT] {origin}: {comment}' if new_port
                  else f'- **Summary:** {origin}: Update to {version}')
     b += [f'- **Attachment:** {e["PATCH_LINE"]}',
-          f'- **Attachment description:** {what} (git format-patch)', '', '```']
+          f'- **Attachment description:** {what} (git format-patch)']
+    if e.get('REVIEW_LINE'):
+        excluded = ', '.join(c.get('review_exclude', []))
+        b += [f'- **Second attachment, for review:** {e["REVIEW_LINE"]}',
+              f'- **Its description:** {what}, without {excluded} (for review; '
+              f'the full patch is the one to commit)']
+    b += ['', '```']
     if new_port:
         b.append(f'New port: {origin} {version}.' if not filed.get('bug')
                  else f'Updated patch: {origin} {version}, against current main.')

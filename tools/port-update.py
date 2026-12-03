@@ -100,7 +100,9 @@ def main(origin, version, test=False):
     portlib.write(os.path.join(portlib.ROOT, 'commit-msg-new.txt'),
                   f'{origin}: New port\n\n{descr}\n')
     portlib.emit({'origin': origin, 'slug': origin.replace('/', '-'),
-                  'old_version': old, 'version': version})
+                  'old_version': old, 'version': version,
+                  # commas: port-info.env is sourced by sh
+                  'review_exclude': ','.join(c.get('review_exclude', []))})
 
 
 if __name__ == '__main__':

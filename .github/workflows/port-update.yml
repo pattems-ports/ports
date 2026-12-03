@@ -114,11 +114,12 @@ jobs:
             RESOLV_CONF=/etc/resolv.conf
             DISTFILES_CACHE=/usr/local/poudriere/distfiles
             ALLOW_MAKE_JOBS=yes
-            # jail -c fetches only base: src and lib32 took 33 of 53 minutes
-            # per jail at the speed download.FreeBSD.org gives the VM. A port
-            # that needs /usr/src (kernel modules) needs src back.
+            # jail -c skips src: it took 26 of 53 minutes per jail at the
+            # speed download.FreeBSD.org gives the VM. A port that needs
+            # /usr/src (kernel modules) needs src back. lib32 stays: without
+            # /usr/lib32, lang/gcc* turn MULTILIB off, poudriere refuses the
+            # official packages and rebuilds gcc and everything above it.
             NO_SRC=yes
-            NO_LIB32=yes
             EOF
             echo "${{ steps.builders.outputs.create }}" | tr ';' '\n' | while read -r jail release; do
               poudriere jail -c -j "$jail" -v "$release" -a amd64 -m http
@@ -206,7 +207,17 @@ jobs:
           for p in ./0001-*.patch; do
             if [ "$(stat -f %z "$p")" -gt 921600 ]; then xz -k9 "$p"; fi
           done
-          ls -l ./0001-*
+          # updates.toml review_exclude (e.g. files/packagejsons/): the
+          # same commit without those paths, for reviewers (not to commit).
+          rx=$(sed -n 's/^review_exclude=//p' port-info.env)
+          if [ -n "$rx" ]; then
+            set --
+            for p in $(echo "$rx" | tr ',' ' '); do set -- "$@" ":(exclude)$ORIGIN/$p"; done
+            for p in ./0001-*.patch; do
+              git -C "$W/ports" format-patch -1 --stdout -- . "$@" > "review-${p#./}"
+            done
+          fi
+          ls -l ./0001-* ./review-* 2> /dev/null || true
 
       - name: Fetch the updated port
         if: always()
@@ -216,6 +227,7 @@ jobs:
             scp -q "freebsd:$GITHUB_WORKSPACE/$f" . 2>/dev/null || echo "no $f"
           done
           scp -q "freebsd:$GITHUB_WORKSPACE/0001-*" . 2>/dev/null || echo "no patch"
+          scp -q "freebsd:$GITHUB_WORKSPACE/review-*" . 2>/dev/null || :
 
       - uses: actions/upload-artifact@v7
         if: always()
@@ -231,6 +243,7 @@ jobs:
             port-info.env
             tree-edits.txt
             0001-*
+            review-*
           if-no-files-found: ignore
 
   testport:
@@ -278,11 +291,12 @@ jobs:
             RESOLV_CONF=/etc/resolv.conf
             DISTFILES_CACHE=/usr/local/poudriere/distfiles
             ALLOW_MAKE_JOBS=yes
-            # jail -c fetches only base: src and lib32 took 33 of 53 minutes
-            # per jail at the speed download.FreeBSD.org gives the VM. A port
-            # that needs /usr/src (kernel modules) needs src back.
+            # jail -c skips src: it took 26 of 53 minutes per jail at the
+            # speed download.FreeBSD.org gives the VM. A port that needs
+            # /usr/src (kernel modules) needs src back. lib32 stays: without
+            # /usr/lib32, lang/gcc* turn MULTILIB off, poudriere refuses the
+            # official packages and rebuilds gcc and everything above it.
             NO_SRC=yes
-            NO_LIB32=yes
             EOF
             echo "${{ needs.update.outputs.create }}" | tr ';' '\n' | while read -r jail release; do
               poudriere jail -c -j "$jail" -v "$release" -a amd64 -m http
@@ -340,6 +354,9 @@ jobs:
             # A test run: the body and the ports patch go to the run summary.
             . results/port/port-info.env
             export PATCH_LINE="0001-*.patch in the run's port artifact, against ports main ${base:-?}"
+            if ls results/port/review-*.patch > /dev/null 2>&1; then
+              export REVIEW_LINE="review-0001-*.patch in the run's port artifact"
+            fi
             {
               echo "## Test run: no branch, release or PR"
               echo
@@ -351,7 +368,7 @@ jobs:
               echo '```diff'
               head -400 results/port/0001-*.patch 2>/dev/null || echo "no ports patch"
               echo '```'
-              ls -l results/port/0001-* 2>/dev/null || true
+              ls -l results/port/0001-* results/port/review-* 2>/dev/null || true
             } | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
@@ -377,17 +394,19 @@ jobs:
           # Over ~900 KiB the update job also made an .xz, for Bugzilla.
           xz_file=""
           [ -n "$patch_file" ] && [ -f "$patch_file.xz" ] && xz_file="$patch_file.xz"
+          # With review_exclude, also the review diff.
+          review_file=$(ls results/port/review-*.patch 2>/dev/null | head -1 || true)
           export PATCH_LINE="no ports patch (the update job failed before making it)"
           if [ -n "$patch_file" ]; then
             if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-              gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber "$patch_file" $xz_file
+              gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber "$patch_file" $xz_file $review_file
             else
               ok=false
               for attempt in 1 2 3; do
                 gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$(git rev-parse HEAD)" \
                     --title "$ORIGIN $VERSION (ports patch)" \
                     --notes "Ports patch for $ORIGIN $VERSION, against ports main $base. PR: branch $branch." \
-                    "$patch_file" $xz_file && { ok=true; break; }
+                    "$patch_file" $xz_file $review_file && { ok=true; break; }
                 sleep 60
                 if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > /dev/null 2>&1; then
                   ok=true; break
@@ -405,6 +424,10 @@ jobs:
             PATCH_LINE="[$patch_name]($dl/$patch_name), against ports main $base (git format-patch made on FreeBSD)"
             if [ -n "$xz_file" ]; then
               PATCH_LINE="attach [$patch_name.xz]($dl/$patch_name.xz) (too big for Bugzilla uncompressed: $PATCH_LINE)"
+            fi
+            if [ -n "$review_file" ]; then
+              review_name=$(basename "$review_file")
+              export REVIEW_LINE="[$review_name]($dl/$review_name)"
             fi
           fi
           title="$ORIGIN: Update to $VERSION"
