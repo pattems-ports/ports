@@ -105,20 +105,29 @@ jobs:
             set -eu
             git clone -q --depth 1 https://github.com/freebsd/freebsd-ports.git "$HOME/ports"
             echo "ports tree: $(git -C "$HOME/ports" log -1 --format='%h %cs')"
-            # A port not in the tree yet: the ports patch adds it.
-            if [ -d "$HOME/ports/$ORIGIN" ]; then new=0; else new=1; fi
-            echo "new_port=$new" | tee -a port-info.env
             # UIDs/GIDs and the category Makefile, when the port needs them.
             python3 -I tools/tree-edits.py "$ORIGIN" "$HOME/ports"
 
+      # Everything the update does on FreeBSD, in ONE step: with sync:
+      # rsync the wrapper copies the runner's workspace into the VM before
+      # every `shell: freebsd` step, and copyback is off, so a file changed
+      # in the VM (distinfo, files/, port-info.env) would be reset to the
+      # runner's copy at the next step. Only $HOME survives between steps.
+      #
       # The port's patches must still apply to the new version; makepatch
       # refreshes their offsets (an unchanged patch comes out unchanged).
-      - name: makesum, patches, portlint
-        timeout-minutes: 20
+      # The Bugzilla attachment is made the way tools/fbsd-format-patch.sh
+      # does on a FreeBSD machine: a git format-patch against the tip of
+      # ports main (git.FreeBSD.org), committed as the maintainer.
+      - name: makesum, patches, portlint, ports patch
+        timeout-minutes: 40
         shell: freebsd {0}
         run: |
           set -eu
           P=$HOME/ports
+          # A port not in the tree yet: the ports patch adds it.
+          if git -C "$P" cat-file -e "HEAD:$ORIGIN" 2> /dev/null; then new_port=0; else new_port=1; fi
+          echo "new_port=$new_port" | tee -a port-info.env
           rm -rf "$P/$ORIGIN" && cp -R "$ORIGIN" "$P/$ORIGIN"
           mkdir -p "$HOME/distfiles" "$HOME/wrk"
           export PORTSDIR=$P DISTDIR=$HOME/distfiles WRKDIRPREFIX=$HOME/wrk
@@ -143,16 +152,7 @@ jobs:
           fi
           portlint -AC "$P/$ORIGIN" > portlint.txt 2>&1 || true
           cat portlint.txt
-
-      # The Bugzilla attachment, made the way tools/fbsd-format-patch.sh
-      # does on a FreeBSD machine: a git format-patch against the tip of
-      # ports main (git.FreeBSD.org), committed as the maintainer. And the
-      # ports that depend on this one directly.
-      - name: Ports patch, dependents
-        timeout-minutes: 20
-        shell: freebsd {0}
-        run: |
-          set -eu
+          # The ports that depend on this one directly (listed, not built).
           pat=$(printf '%s' "$ORIGIN" | sed 's/[.+]/\\&/g')
           grep -rlE --include='Makefile*' ":${pat}([@:[:space:]\\\\]|\$)" "$HOME/ports" |
               sed "s#^$HOME/ports/##; s#/Makefile.*##" | grep -vxF "$ORIGIN" | sort -u > dependents.txt || true
@@ -169,7 +169,6 @@ jobs:
           # patch proposes comes from here).
           python3 -I tools/tree-edits.py "$ORIGIN" "$W/ports" | tee tree-edits.txt
           grep '^uid=' tree-edits.txt >> port-info.env || true
-          . ./port-info.env
           msg=commit-msg.txt
           [ "$new_port" = 1 ] && msg=commit-msg-new.txt
           if grep -rlI "$(printf '\r')" "$W/ports/$ORIGIN" "$msg"; then
@@ -281,7 +280,9 @@ jobs:
               tree="$JAIL: ports tree main (the latest packages' commit wasn't available)"
             fi
             git -C "$HOME/ports" checkout -q FETCH_HEAD
-            echo "$tree" | tee tree.txt
+            # In $HOME: the workspace is re-synced from the runner before
+            # each later step.
+            echo "$tree" | tee "$HOME/tree.txt"
             rm -rf "$HOME/ports/$ORIGIN" && cp -R "$ORIGIN" "$HOME/ports/$ORIGIN"
             # UIDs/GIDs and the category Makefile, when the port needs them.
             python3 -I tools/tree-edits.py "$ORIGIN" "$HOME/ports"
@@ -313,7 +314,7 @@ jobs:
           [ -n "$log" ] && cp "$log" port-build.log
           {
             echo "$JAIL: poudriere testport exit $rc after $(( ($(date +%s) - t0) / 60 )) min"
-            cat tree.txt
+            cat "$HOME/tree.txt"
             grep -E 'Warning:|Error|^=> |pkg-plist issues' port-build.log 2>/dev/null | grep -v '^=> SHA256' | tail -15 || true
           } | tee result.txt
           tail -15 testport.log
