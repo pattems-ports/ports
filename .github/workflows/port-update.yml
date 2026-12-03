@@ -120,6 +120,8 @@ jobs:
           rm -rf "$P/$ORIGIN" && cp -R "$ORIGIN" "$P/$ORIGIN"
           mkdir -p "$HOME/distfiles" "$HOME/wrk"
           export PORTSDIR=$P DISTDIR=$HOME/distfiles WRKDIRPREFIX=$HOME/wrk
+          # The framework's extra checks (and what portlint asks for).
+          grep -qx 'DEVELOPER=yes' /etc/make.conf 2>/dev/null || echo 'DEVELOPER=yes' >> /etc/make.conf
           # What fetch, extract and patch need (npm for USES=npm, ...), as
           # packages: pkg install takes origins.
           deps=$(make -C "$P/$ORIGIN" -V FETCH_DEPENDS -V EXTRACT_DEPENDS -V PATCH_DEPENDS |
@@ -293,7 +295,7 @@ jobs:
           [ -n "$log" ] && cp "$log" port-build.log
           {
             echo "$JAIL: poudriere testport exit $rc after $(( ($(date +%s) - t0) / 60 )) min"
-            grep -E 'Warning:|Error:|=> |check-plist|stage-qa' port-build.log 2>/dev/null | grep -v '^=> SHA256' | tail -15 || true
+            grep -E 'Warning:|Error|^=> |pkg-plist issues' port-build.log 2>/dev/null | grep -v '^=> SHA256' | tail -15 || true
           } | tee result.txt
           tail -15 testport.log
           [ $rc -eq 0 ]
