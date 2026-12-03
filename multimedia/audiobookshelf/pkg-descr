@@ -1,0 +1,7 @@
+Audiobookshelf is a self-hosted audiobook and podcast server.
+
+It scans audiobook, ebook and podcast libraries, fetches metadata and
+covers, and streams to any web browser or the Android and iOS apps.
+Listening progress and bookmarks are synced across devices for each
+user. It can also search for, subscribe to and download podcast
+episodes, and send ebooks to e-readers.

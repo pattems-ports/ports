@@ -35,3 +35,17 @@ changes = "https://github.com/miracle2k/flask-assets/blob/{version}/CHANGES"
 source = "pypi"
 name = "WSGIProxy2"
 changes = "https://github.com/gawel/WSGIProxy2/blob/{version}/CHANGES.rst"
+
+["multimedia/audiobookshelf"]
+source = "github"
+repo = "advplyr/audiobookshelf"
+tag_prefix = "v"
+changes = "https://github.com/advplyr/audiobookshelf/releases/tag/v{version}"
+filed = { version = "2.37.1", bug = 299294, attachment = [275594, 276988] }
+review_exclude = ["files/packagejsons/"]
+hold = "until the 2.37.1 test run is reviewed"
+
+["multimedia/audiobookshelf".user]
+name = "audiobookshelf"
+gecos = "Audiobookshelf Daemon"
+home = "/nonexistent"

@@ -1,0 +1,82 @@
+#!/bin/sh
+
+# PROVIDE: audiobookshelf
+# REQUIRE: LOGIN NETWORKING
+# KEYWORD: shutdown
+#
+# Add the following lines to /etc/rc.conf to enable audiobookshelf:
+#
+# audiobookshelf_enable (bool):	Set to YES to enable audiobookshelf.
+#				Default: NO
+# audiobookshelf_user (str):	User to run as. Default: %%USERS%%
+# audiobookshelf_group (str):	Group to run as. Default: %%USERS%%
+# audiobookshelf_host (str):	Address to listen on. Default: all addresses
+# audiobookshelf_port (int):	Port to listen on. Default: 13378
+# audiobookshelf_dir (str):	Data directory; config and metadata are
+#				kept below it. Default: /var/db/audiobookshelf
+# audiobookshelf_config (str):	Config (database) directory.
+#				Default: ${audiobookshelf_dir}/config
+# audiobookshelf_metadata (str): Metadata (covers, cache, backups) directory.
+#				Default: ${audiobookshelf_dir}/metadata
+# audiobookshelf_logfile (str):	Log file for stdout and stderr.
+#				Default: /var/log/audiobookshelf.log
+# audiobookshelf_env (str):	Extra environment variables, for example
+#				"ROUTER_BASE_PATH=/abs".
+
+. /etc/rc.subr
+
+name=audiobookshelf
+rcvar=audiobookshelf_enable
+
+load_rc_config $name
+
+: ${audiobookshelf_enable:=NO}
+: ${audiobookshelf_user:=%%USERS%%}
+: ${audiobookshelf_group:=%%USERS%%}
+: ${audiobookshelf_host:=}
+: ${audiobookshelf_port:=13378}
+: ${audiobookshelf_dir:=/var/db/audiobookshelf}
+: ${audiobookshelf_config:=${audiobookshelf_dir}/config}
+: ${audiobookshelf_metadata:=${audiobookshelf_dir}/metadata}
+: ${audiobookshelf_logfile:=/var/log/audiobookshelf.log}
+
+pidfile=/var/run/${name}/${name}.pid
+procname=/usr/sbin/daemon
+command=/usr/sbin/daemon
+command_args="-f -H -o ${audiobookshelf_logfile} -P ${pidfile} -r -t ${name} \
+	%%LOCALBASE%%/bin/node %%APPDIR%%/dist-server/index.js"
+audiobookshelf_chdir=%%APPDIR%%
+
+# Use the system ffmpeg/ffprobe and never download binaries at runtime.
+audiobookshelf_env="${audiobookshelf_env} \
+	NODE_ENV=production \
+	SOURCE=freebsd \
+	PORT=${audiobookshelf_port} \
+	CONFIG_PATH=${audiobookshelf_config} \
+	METADATA_PATH=${audiobookshelf_metadata} \
+	FFMPEG_PATH=%%LOCALBASE%%/bin/ffmpeg \
+	FFPROBE_PATH=%%LOCALBASE%%/bin/ffprobe \
+	SKIP_BINARIES_CHECK=1"
+if [ -r %%LOCALBASE%%/lib/libnusqlite3.so ]; then
+	audiobookshelf_env="${audiobookshelf_env} \
+		NUSQLITE3_PATH=%%LOCALBASE%%/lib/libnusqlite3.so"
+fi
+if [ -n "${audiobookshelf_host}" ]; then
+	audiobookshelf_env="${audiobookshelf_env} HOST=${audiobookshelf_host}"
+fi
+
+start_precmd=audiobookshelf_precmd
+
+audiobookshelf_precmd()
+{
+	install -d -o ${audiobookshelf_user} -g ${audiobookshelf_group} -m 750 \
+		${audiobookshelf_dir} ${audiobookshelf_config} ${audiobookshelf_metadata}
+	install -d -o ${audiobookshelf_user} -g ${audiobookshelf_group} -m 755 \
+		/var/run/${name}
+	if [ ! -e ${audiobookshelf_logfile} ]; then
+		install -o ${audiobookshelf_user} -g ${audiobookshelf_group} -m 640 \
+			/dev/null ${audiobookshelf_logfile}
+	fi
+}
+
+run_rc_command "$1"

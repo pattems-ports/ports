@@ -1,0 +1,29 @@
+[
+{ type: install
+  message: <<EOM
+To start audiobookshelf:
+
+  # sysrc audiobookshelf_enable=YES
+  # service audiobookshelf start
+
+Then open http://<host>:13378/ to create the root user.
+
+Data lives in /var/db/audiobookshelf (config/ holds the database,
+metadata/ holds covers, caches and backups). The %%USERS%% user
+needs read access to your media, and write access if you want
+audiobookshelf to save covers and metadata next to it.
+
+ffmpeg and ffprobe come from multimedia/ffmpeg; audiobookshelf
+will not download its own binaries. Accent- and case-insensitive
+search uses the nunicode SQLite extension from databases/libnusqlite3
+(NUNICODE option, on by default); the rc script loads it whenever
+it is installed.
+
+Run "service audiobookshelf describe" or read the comments in
+%%PREFIX%%/etc/rc.d/audiobookshelf for the rc.conf knobs.
+/var/log/audiobookshelf.log is rotated by
+%%PREFIX%%/etc/newsyslog.conf.d/audiobookshelf.conf; update it if
+you change audiobookshelf_logfile.
+EOM
+}
+]

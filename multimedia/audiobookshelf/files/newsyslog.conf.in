@@ -1,0 +1,2 @@
+# logfilename				[owner:group]			mode count size when  flags [/pid_file]
+/var/log/audiobookshelf.log		%%USERS%%:%%USERS%%	640  7     1000 *     JC    /var/run/audiobookshelf/audiobookshelf.pid
