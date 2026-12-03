@@ -52,8 +52,16 @@ jobs:
     outputs:
       old_version: ${{ steps.update.outputs.old_version }}
       slug: ${{ steps.update.outputs.slug }}
+      cache_suffix: ${{ steps.cache.outputs.suffix }}
     steps:
       - uses: actions/checkout@v7
+
+      # The cached VM image (poudriere and both jails, at the patch level of
+      # the day it was made) is rebuilt on the first run of each month. The
+      # testport jobs use this job's key, so all three always match.
+      - name: VM cache key
+        id: cache
+        run: echo "suffix=pkgs-$(date -u +%Y-%m)" | tee -a "$GITHUB_OUTPUT"
 
       - name: Bump the version
         id: update
@@ -77,7 +85,7 @@ jobs:
           # The same prepare script as the testport jobs (keep them
           # identical), so all three restore one cached image.
           cache-after-prepare: true
-          cache-after-prepare-key-suffix: pkgs-2026-12
+          cache-after-prepare-key-suffix: ${{ steps.cache.outputs.suffix }}
           prepare: |
             pkg install -y poudriere git portlint
             cat > /usr/local/etc/poudriere.conf <<'EOF'
@@ -201,7 +209,7 @@ jobs:
           # same prepare script as the update job (keep them identical), so
           # all three restore one image.
           cache-after-prepare: true
-          cache-after-prepare-key-suffix: pkgs-2026-12
+          cache-after-prepare-key-suffix: ${{ needs.update.outputs.cache_suffix }}
           prepare: |
             pkg install -y poudriere git portlint
             cat > /usr/local/etc/poudriere.conf <<'EOF'
