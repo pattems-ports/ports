@@ -262,8 +262,24 @@ jobs:
             set -eu
             # After the jails: their dataset is mounted over /usr/local/poudriere.
             mkdir -p /usr/local/poudriere/distfiles
-            git clone -q --depth 1 https://github.com/freebsd/freebsd-ports.git "$HOME/ports"
-            echo "ports tree: $(git -C "$HOME/ports" log -1 --format='%h %cs')"
+            # The tree at the commit FreeBSD's latest packages for this
+            # jail were built from (ports_top_git_hash): -b latest then
+            # fetches the dependencies instead of rebuilding every one whose
+            # version moved since. Current main if that can't be had.
+            major=$(echo "$JAIL" | cut -c1-2)
+            hash=$(fetch -qo - "https://pkg.FreeBSD.org/FreeBSD:$major:amd64/latest/packagesite.pkg" |
+                tar -xOf - packagesite.yaml | head -1 |
+                sed -n 's/.*"ports_top_git_hash":"\([0-9a-f]*\)".*/\1/p') || hash=""
+            git init -q "$HOME/ports"
+            git -C "$HOME/ports" remote add origin https://github.com/freebsd/freebsd-ports.git
+            if [ -n "$hash" ] && git -C "$HOME/ports" fetch -q --depth 1 origin "$hash"; then
+              tree="$JAIL: ports tree $(echo "$hash" | cut -c1-12), the commit of FreeBSD:$major:amd64 latest packages"
+            else
+              git -C "$HOME/ports" fetch -q --depth 1 origin main
+              tree="$JAIL: ports tree main (the latest packages' commit wasn't available)"
+            fi
+            git -C "$HOME/ports" checkout -q FETCH_HEAD
+            echo "$tree" | tee tree.txt
             rm -rf "$HOME/ports/$ORIGIN" && cp -R "$ORIGIN" "$HOME/ports/$ORIGIN"
             # UIDs/GIDs and the category Makefile, when the port needs them.
             python3 -I tools/tree-edits.py "$ORIGIN" "$HOME/ports"
@@ -295,6 +311,7 @@ jobs:
           [ -n "$log" ] && cp "$log" port-build.log
           {
             echo "$JAIL: poudriere testport exit $rc after $(( ($(date +%s) - t0) / 60 )) min"
+            cat tree.txt
             grep -E 'Warning:|Error|^=> |pkg-plist issues' port-build.log 2>/dev/null | grep -v '^=> SHA256' | tail -15 || true
           } | tee result.txt
           tail -15 testport.log
