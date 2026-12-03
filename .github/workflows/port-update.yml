@@ -173,6 +173,9 @@ jobs:
             make -C "$P/$ORIGIN" BATCH=yes makepatch
             rm -rf "$ORIGIN/files" && cp -R "$P/$ORIGIN/files" "$ORIGIN/files"
           fi
+          # portlint -C wants the files under git: new files (a new port,
+          # a new patch) get an intent-to-add entry. The patch comes from $W.
+          git -C "$P" add -N "$ORIGIN"
           portlint -AC "$P/$ORIGIN" > portlint.txt 2>&1 || true
           cat portlint.txt
           # The ports that depend on this one directly (listed, not built).
