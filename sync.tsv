@@ -1,3 +1,4 @@
 # origin	ports-main tree	ports-main commit (written by tools/check.py)
 biology/py-goatools	a3f3d325233c7d7221bdad6d2eb91c8a3fb4eab2	343608b7e53c
 www/py-flask-assets	306ffe1353023a8ea0bd609498909926d1c4013f	343608b7e53c
+www/py-wsgiproxy2	7cd35ffcdced9f1f235d8d6256e34fec58505f7b	343608b7e53c
