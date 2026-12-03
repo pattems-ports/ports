@@ -11,7 +11,13 @@ poudriere bulk -j <jail> -p <tree> -O pattems <origin>
 
 `main` holds each port as it should be in the ports tree: the same as
 FreeBSD ports main, or newer when an update has been merged here but not
-committed there yet.
+committed there yet, plus new ports that aren't in the tree yet.
+
+New ports that add a user (UIDs/GIDs) can't be built from the overlay
+alone, because poudriere reads UIDs and GIDs from the main tree. Run
+`tools/tree-edits.py <origin> <ports tree>` on that tree first; it also
+adds the port to its category Makefile. The workflows do the same on
+every tree they use, and the ports patch carries those edits.
 
 ## How it works
 

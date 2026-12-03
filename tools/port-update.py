@@ -5,19 +5,64 @@
 
 Run from the repository root. Sets DISTVERSION (or PORTVERSION, whichever
 the Makefile uses) and drops PORTREVISION; distinfo is left for
-`make makesum` on FreeBSD. Writes commit-msg.txt, the ports commit
-message, and prints key=value lines for the workflow.
+`make makesum` on FreeBSD. For a USES=npm port with a github source,
+files/packagejsons is refreshed from the release's source tarball (the
+same paths). Writes commit-msg.txt (the ports commit message for an
+update) and commit-msg-new.txt (for a port not in the ports tree yet),
+and prints key=value lines for the workflow.
 
 --test: <version> must be the port's current version; the Makefile is left
 as it is (a test run of port-update.yml).
 """
+import io
 import os
 import re
 import sys
+import tarfile
 import urllib.error
+import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I
 import portlib  # noqa: E402
+
+
+def check_exists(c, version):
+    try:
+        if c['source'] == 'pypi':
+            portlib.pypi(c['name'], version)
+        elif c['source'] == 'github':
+            portlib.http_json(f'https://api.github.com/repos/{c["repo"]}/releases/tags/'
+                              f'{portlib.tag(c, version)}')
+    except urllib.error.HTTPError as e:
+        raise SystemExit(f'{version} is not released on {c["source"]} ({e.code})')
+
+
+def refresh_packagejsons(c, version, port):
+    """Copy files/packagejsons/<path> from the release tarball's <path>."""
+    pj = os.path.join(port, 'files', 'packagejsons')
+    if not os.path.isdir(pj):
+        return []
+    if c['source'] != 'github':
+        raise SystemExit('files/packagejsons needs a github source to refresh from')
+    want = sorted(os.path.relpath(os.path.join(d, f), pj).replace(os.sep, '/')
+                  for d, _, files in os.walk(pj) for f in files)
+    url = f'https://codeload.github.com/{c["repo"]}/tar.gz/refs/tags/{portlib.tag(c, version)}'
+    req = urllib.request.Request(url, headers={'User-Agent': 'pattems-ports-update'})
+    with urllib.request.urlopen(req, timeout=600) as r:
+        data = r.read()
+    found = {}
+    with tarfile.open(fileobj=io.BytesIO(data)) as t:
+        for m in t.getmembers():
+            rel = m.name.split('/', 1)[1] if '/' in m.name else ''
+            if m.isfile() and rel in want:
+                found[rel] = t.extractfile(m).read()
+    missing = [w for w in want if w not in found]
+    if missing:
+        raise SystemExit(f'not in the {version} tarball: {" ".join(missing)}')
+    for rel, content in found.items():
+        with open(os.path.join(pj, rel), 'wb') as f:
+            f.write(content)
+    return want
 
 
 def main(origin, version, test=False):
@@ -38,20 +83,22 @@ def main(origin, version, test=False):
             raise SystemExit(f'--test: {origin} is at {old}, not {version}')
     elif portlib.vkey(version) <= portlib.vkey(old):
         raise SystemExit(f'{origin} is at {old} already; {version} is not newer')
-    if c['source'] == 'pypi':
-        try:
-            portlib.pypi(c['name'], version)
-        except urllib.error.HTTPError as e:
-            raise SystemExit(f'{c["name"]} {version} is not on PyPI ({e.code})')
+    check_exists(c, version)
     if not test:
         mk = portlib.set_var(mk, name, version)
         mk = re.sub(r'^PORTREVISION=[ \t]*\S+\n', '', mk, flags=re.M)
         portlib.write(mk_path, mk)
-    msg = [f'{origin}: Update to {version}']
+    refreshed = refresh_packagejsons(c, version, port)
     url = portlib.changes_url(c, version)
+    msg = [f'{origin}: Update to {version}']
     if url:
         msg += ['', f'Changes: {url}']
+    if refreshed:
+        msg += ['', '- Update files/packagejsons from the release']
     portlib.write(os.path.join(portlib.ROOT, 'commit-msg.txt'), '\n'.join(msg) + '\n')
+    descr = portlib.read(os.path.join(port, 'pkg-descr')).strip()
+    portlib.write(os.path.join(portlib.ROOT, 'commit-msg-new.txt'),
+                  f'{origin}: New port\n\n{descr}\n')
     portlib.emit({'origin': origin, 'slug': origin.replace('/', '-'),
                   'old_version': old, 'version': version})
 

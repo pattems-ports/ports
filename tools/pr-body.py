@@ -6,8 +6,8 @@
 Environment: ORIGIN, VERSION, OLD, TESTPORT (the testport jobs' result),
 RUN_URL, PATCH_LINE (markdown for the ports patch). Prints the body.
 """
-import glob
 import os
+import re
 import sys
 import urllib.error
 
@@ -51,6 +51,8 @@ def main(results):
 
     b = [f'Update of {origin} from {old} to {version}, made by '
          f'[port-update.yml]({e["RUN_URL"]}).', '']
+    if env_file(f'{results}/port/port-info.env').get('new_port') == '1':
+        b[0] += ' Not in the ports tree yet: the ports patch adds it.'
     b.append('- `poudriere testport -b latest`: ' +
              (f'passed on {jails}' if passed else '**FAILED** (see below and the run)'))
     if deps:
@@ -69,22 +71,60 @@ def main(results):
         b.append('')
     b += ['portlint -AC:', text(f'{results}/port/portlint.txt', 'no portlint output'), '```']
 
+    info = env_file(f'{results}/port/port-info.env')
+    new_port = info.get('new_port') == '1'
+    uid = info.get('uid')
+    filed = c.get('filed') or {}
     commit = text(f'{results}/port/commit-msg.txt').split('\n')
     if deps:
         dep_line = (f'Direct dependents built with it on both: {", ".join(deps)}.'
                     if passed else f'Direct dependents: {", ".join(deps)}.')
-    else:
+    elif not new_port:
         dep_line = f'No ports depend on {origin}.'
-    b += ['', '### Draft for Bugzilla', '',
-          f'- **Summary:** {origin}: Update to {version}',
-          f'- **Attachment:** {e["PATCH_LINE"]}',
-          f'- **Attachment description:** {origin}: Update to {version} (git format-patch)',
-          '', '```', f'Update to {version}.']
-    if len(commit) > 2:
-        b += ['', *commit[2:]]
-    b += ['', f'Tested: poudriere testport on {" and ".join(r for _, r in JAILS)} amd64',
-          f'({e["RUN_URL"]}).', dep_line, '```']
+    else:
+        dep_line = ''
+    tested = [f'Tested: poudriere testport on {" and ".join(r for _, r in JAILS)} amd64',
+              f'({e["RUN_URL"]}).'] + ([dep_line] if dep_line else [])
+    what = f'{origin} {version}' if new_port else f'{origin}: Update to {version}'
+    b += ['', '### Draft for Bugzilla', '']
+    if filed.get('bug'):
+        obs = (f', obsoleting attachment {filed["attachment"]}'
+               if filed.get('attachment') else '')
+        b.append(f'- **Attach to bug {filed["bug"]}**{obs} (filed at {filed.get("version")})')
+    else:
+        comment = mk_comment(f'{results}/port/{origin}/Makefile')
+        b.append(f'- **Summary:** [NEW PORT] {origin}: {comment}' if new_port
+                 else f'- **Summary:** {origin}: Update to {version}')
+    b += [f'- **Attachment:** {e["PATCH_LINE"]}',
+          f'- **Attachment description:** {what} (git format-patch)', '', '```']
+    if new_port:
+        b.append(f'New port: {origin} {version}.' if not filed.get('bug')
+                 else f'Updated patch: {origin} {version}, against current main.')
+        if filed.get('bug') and filed.get('version') != version and len(commit) > 2:
+            b += ['', f'Since {filed.get("version")}:', *commit[2:], '']
+        if uid:
+            b.append(f'The {c["user"]["name"]} user and group get UID/GID {uid}, the first '
+                     f'number from 400 free in both UIDs and GIDs on main as of today.')
+    else:
+        b.append(f'Update to {version}.')
+        if len(commit) > 2:
+            b += ['', *commit[2:]]
+    b += ['', *tested, '```']
     print('\n'.join(b))
+
+
+def env_file(path):
+    out = {}
+    for line in text(path).split('\n'):
+        if '=' in line:
+            k, v = line.split('=', 1)
+            out[k] = v
+    return out
+
+
+def mk_comment(path):
+    m = re.search(r'^COMMENT=[ \t]*(.+?)[ \t]*$', text(path), re.M)
+    return m.group(1) if m else '(COMMENT)'
 
 
 if __name__ == '__main__':

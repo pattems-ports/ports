@@ -11,20 +11,29 @@ ORIGIN_RE = re.compile(r'^[a-z0-9-]+/[A-Za-z0-9][A-Za-z0-9._+-]*$')
 VERSION_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._+-]*$')
 # PEP 440 pre-releases and dev releases (post-releases are fine).
 PYPI_PRE = re.compile(r'(?i)(\d(a|b|c|rc|alpha|beta|pre|preview)\d*|dev\d*)')
-SOURCES = ('pypi',)
+# source -> the key naming the project there
+SOURCES = {'pypi': 'name', 'github': 'repo'}
+USER_RE = re.compile(r'^[a-z_][a-z0-9_-]*$')
 
 
 def load_config():
-    """updates.toml: {origin: {source, name, ...}}."""
+    """updates.toml: {origin: {source, name|repo, ...}}."""
     with open(os.path.join(ROOT, 'updates.toml'), 'rb') as f:
         cfg = tomllib.load(f)
     for origin, c in cfg.items():
         if not ORIGIN_RE.match(origin):
             raise SystemExit(f'updates.toml: bad origin {origin!r}')
         if c.get('source') not in SOURCES:
-            raise SystemExit(f'updates.toml: {origin}: source must be one of {SOURCES}')
-        if not c.get('name'):
-            raise SystemExit(f'updates.toml: {origin}: no name')
+            raise SystemExit(f'updates.toml: {origin}: source must be one of {list(SOURCES)}')
+        if not c.get(SOURCES[c['source']]):
+            raise SystemExit(f'updates.toml: {origin}: no {SOURCES[c["source"]]}')
+        u = c.get('user')
+        if u is not None:
+            if not USER_RE.match(u.get('name', '')):
+                raise SystemExit(f'updates.toml: {origin}: user needs a valid name')
+            for k in ('gecos', 'home'):
+                if ':' in u.get(k, '') or '\n' in u.get(k, ''):
+                    raise SystemExit(f'updates.toml: {origin}: bad user {k}')
     return cfg
 
 
@@ -40,10 +49,23 @@ def read(path):
 
 
 def http_json(url):
-    req = urllib.request.Request(url, headers={'User-Agent': 'pattems-ports-check',
-                                               'Accept': 'application/json'})
+    headers = {'User-Agent': 'pattems-ports-check', 'Accept': 'application/json'}
+    if url.startswith('https://api.github.com/') and os.environ.get('GH_TOKEN'):
+        headers['Authorization'] = f'Bearer {os.environ["GH_TOKEN"]}'
+    req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=60) as r:
         return json.load(r)
+
+
+def github_releases(repo):
+    """Published, non-prerelease release tags of a GitHub repository."""
+    rels = http_json(f'https://api.github.com/repos/{repo}/releases?per_page=100')
+    return [r['tag_name'] for r in rels if not r['draft'] and not r['prerelease']]
+
+
+def tag(c, version):
+    """The upstream tag of a version (github source)."""
+    return c.get('tag_prefix', '') + version
 
 
 def var(makefile, name):
@@ -106,6 +128,11 @@ def latest(c):
         cands = [v for v, files in releases.items()
                  if files and not all(f.get('yanked') for f in files)
                  and not PYPI_PRE.search(v) and not (ignore and ignore.search(v))]
+    elif c['source'] == 'github':
+        prefix = c.get('tag_prefix', '')
+        cands = [t[len(prefix):] for t in github_releases(c['repo'])
+                 if t.startswith(prefix) and VERSION_RE.match(t[len(prefix):])]
+        cands = [v for v in cands if not (ignore and ignore.search(v))]
     else:
         raise ValueError(c['source'])
     if not cands:
@@ -125,6 +152,8 @@ def changes_url(c, version):
             if re.search(r'(?i)change|release|history|news', k):
                 return u
         return f'https://pypi.org/project/{c["name"]}/{version}/'
+    if c['source'] == 'github':
+        return f'https://github.com/{c["repo"]}/releases/tag/{tag(c, version)}'
     return None
 
 

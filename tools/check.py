@@ -10,9 +10,11 @@ sync.tsv records the ports-main tree of each origin as of our last sync.
 
 - Our copy is missing: import it from ports main.
 - Our copy is the same as ports main: in sync.
-- Ports main changed since the last sync, and its version is at least
-  ours: replace our copy with ports main's (our filed update was
-  committed, or someone else changed the port).
+- Ports main changed since the last sync (or there was none yet), and its
+  version is at least ours: replace our copy with ports main's (our filed
+  update or new port was committed, or someone else changed the port).
+- No sync yet and ours is newer: pending, with ports main as the base.
+- Not in ports main: a new port, pending.
 - Ports main changed since the last sync, but ours is newer: our pending
   update needs a rebase on ports main's change (a warning).
 - Ports main unchanged since the last sync, ours differs: an update waiting
@@ -119,7 +121,7 @@ def main():
         if main_tree is None:
             state = 'new port (not in ports main)'
         elif ours_tree is None or ours_tree == main_tree or (
-                origin in sync and sync[origin][0] != main_tree
+                sync.get(origin, (None,))[0] != main_tree
                 and portlib.info_key(makefile_info(main_path))
                 >= portlib.info_key(makefile_info(ours_path))):
             if ours_tree is None:
@@ -138,8 +140,10 @@ def main():
                 git('add', '-A', origin, 'sync.tsv')
                 git('commit', '-q', '-m', f'{origin}: {msg}\n\nports main {main_commit}')
         elif origin not in sync:
-            state = 'differs from ports main, no sync recorded'
-            warnings.append(f'{origin}: {state}; delete it here to re-import')
+            # Added here ahead of ports main (e.g. with an update filed
+            # already): ports main as it is now is the base.
+            sync[origin] = (main_tree, main_commit)
+            state = 'pending'
         elif sync[origin][0] != main_tree:
             state = 'pending, ports main changed since'
             warnings.append(f'{origin}: ports main changed since the sync at '

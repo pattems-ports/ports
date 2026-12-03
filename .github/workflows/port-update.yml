@@ -58,10 +58,11 @@ jobs:
 
       # The cached VM image (poudriere and both jails, at the patch level of
       # the day it was made) is rebuilt on the first run of each month. The
-      # testport jobs use this job's key, so all three always match.
+      # testport jobs use this job's key, so all three always match. The
+      # key doesn't cover the prepare script: bump img<N> when it changes.
       - name: VM cache key
         id: cache
-        run: echo "suffix=pkgs-$(date -u +%Y-%m)" | tee -a "$GITHUB_OUTPUT"
+        run: echo "suffix=img2-$(date -u +%Y-%m)" | tee -a "$GITHUB_OUTPUT"
 
       - name: Bump the version
         id: update
@@ -87,7 +88,7 @@ jobs:
           cache-after-prepare: true
           cache-after-prepare-key-suffix: ${{ steps.cache.outputs.suffix }}
           prepare: |
-            pkg install -y poudriere git portlint
+            pkg install -y poudriere git portlint python3
             cat > /usr/local/etc/poudriere.conf <<'EOF'
             ZPOOL=zroot
             BASEFS=/usr/local/poudriere
@@ -102,6 +103,11 @@ jobs:
             set -eu
             git clone -q --depth 1 https://github.com/freebsd/freebsd-ports.git "$HOME/ports"
             echo "ports tree: $(git -C "$HOME/ports" log -1 --format='%h %cs')"
+            # A port not in the tree yet: the ports patch adds it.
+            if [ -d "$HOME/ports/$ORIGIN" ]; then new=0; else new=1; fi
+            echo "new_port=$new" | tee -a port-info.env
+            # UIDs/GIDs and the category Makefile, when the port needs them.
+            python3 -I tools/tree-edits.py "$ORIGIN" "$HOME/ports"
 
       # The port's patches must still apply to the new version; makepatch
       # refreshes their offsets (an unchanged patch comes out unchanged).
@@ -114,6 +120,14 @@ jobs:
           rm -rf "$P/$ORIGIN" && cp -R "$ORIGIN" "$P/$ORIGIN"
           mkdir -p "$HOME/distfiles" "$HOME/wrk"
           export PORTSDIR=$P DISTDIR=$HOME/distfiles WRKDIRPREFIX=$HOME/wrk
+          # What fetch, extract and patch need (npm for USES=npm, ...), as
+          # packages: pkg install takes origins.
+          deps=$(make -C "$P/$ORIGIN" -V FETCH_DEPENDS -V EXTRACT_DEPENDS -V PATCH_DEPENDS |
+              tr ' ' '\n' | sed -n 's/^[^:]*:\([^:@]*\).*/\1/p' | sort -u)
+          if [ -n "$deps" ]; then
+            echo "installing: $deps"
+            pkg install -qy $deps
+          fi
           make -C "$P/$ORIGIN" BATCH=yes makesum
           cp "$P/$ORIGIN/distinfo" "$ORIGIN/distinfo"
           cat "$ORIGIN/distinfo"
@@ -144,28 +158,39 @@ jobs:
           git -C "$W/ports" init -q
           git -C "$W/ports" remote add origin https://git.FreeBSD.org/ports.git
           git -C "$W/ports" fetch -q --depth 1 --filter=blob:none origin main
-          git -C "$W/ports" sparse-checkout set --no-cone "/$ORIGIN/"
+          git -C "$W/ports" sparse-checkout set --no-cone "/$ORIGIN/" /UIDs /GIDs "/${ORIGIN%%/*}/Makefile"
           git -C "$W/ports" checkout -q FETCH_HEAD
           rm -rf "$W/ports/$ORIGIN" && cp -R "$ORIGIN" "$W/ports/$ORIGIN"
-          if grep -rlI "$(printf '\r')" "$W/ports/$ORIGIN" commit-msg.txt; then
+          # The tree-level edits, against this tree (the UID number the
+          # patch proposes comes from here).
+          python3 -I tools/tree-edits.py "$ORIGIN" "$W/ports" | tee tree-edits.txt
+          grep '^uid=' tree-edits.txt >> port-info.env || true
+          . ./port-info.env
+          msg=commit-msg.txt
+          [ "$new_port" = 1 ] && msg=commit-msg-new.txt
+          if grep -rlI "$(printf '\r')" "$W/ports/$ORIGIN" "$msg"; then
             echo "CR in the port or the commit message" >&2; exit 1
           fi
-          git -C "$W/ports" add -A "$ORIGIN"
+          git -C "$W/ports" add -A "$ORIGIN" UIDs GIDs "${ORIGIN%%/*}/Makefile"
           # --allow-empty: a test run of a port that is the same as ports main.
-          git -C "$W/ports" -c user.name=Pattems -c user.email=patrick@crandol.com commit -q --allow-empty -F "$PWD/commit-msg.txt"
+          git -C "$W/ports" -c user.name=Pattems -c user.email=patrick@crandol.com commit -q --allow-empty -F "$PWD/$msg"
           git -C "$W/ports" format-patch -q -1 -o "$W/out"
           echo "base=$(git -C "$W/ports" rev-parse --short=12 HEAD~1)" | tee -a port-info.env
           cp "$W/out"/*.patch .
-          ls -l ./*.patch
+          # Bugzilla takes attachments up to about 1000 KiB.
+          for p in ./0001-*.patch; do
+            if [ "$(stat -f %z "$p")" -gt 921600 ]; then xz -k9 "$p"; fi
+          done
+          ls -l ./0001-*
 
       - name: Fetch the updated port
         if: always()
         run: |
           rsync -a --delete -e ssh "freebsd:$GITHUB_WORKSPACE/$ORIGIN/" "$ORIGIN/" || true
-          for f in patch.log portlint.txt dependents.txt commit-msg.txt port-info.env; do
+          for f in patch.log portlint.txt dependents.txt commit-msg.txt commit-msg-new.txt port-info.env tree-edits.txt; do
             scp -q "freebsd:$GITHUB_WORKSPACE/$f" . 2>/dev/null || echo "no $f"
           done
-          scp -q "freebsd:$GITHUB_WORKSPACE/0001-*.patch" . 2>/dev/null || echo "no patch"
+          scp -q "freebsd:$GITHUB_WORKSPACE/0001-*" . 2>/dev/null || echo "no patch"
 
       - uses: actions/upload-artifact@v7
         if: always()
@@ -177,8 +202,10 @@ jobs:
             portlint.txt
             dependents.txt
             commit-msg.txt
+            commit-msg-new.txt
             port-info.env
-            0001-*.patch
+            tree-edits.txt
+            0001-*
           if-no-files-found: ignore
 
   testport:
@@ -192,6 +219,13 @@ jobs:
     env:
       JAIL: ${{ matrix.jail }}
     steps:
+      # tools/ from the repository; the port from the update job (cleared
+      # first, so files the update removed don't come back).
+      - uses: actions/checkout@v7
+
+      - name: Clear the port
+        run: rm -rf "$ORIGIN"
+
       - uses: actions/download-artifact@v7
         with:
           name: port
@@ -211,7 +245,7 @@ jobs:
           cache-after-prepare: true
           cache-after-prepare-key-suffix: ${{ needs.update.outputs.cache_suffix }}
           prepare: |
-            pkg install -y poudriere git portlint
+            pkg install -y poudriere git portlint python3
             cat > /usr/local/etc/poudriere.conf <<'EOF'
             ZPOOL=zroot
             BASEFS=/usr/local/poudriere
@@ -229,6 +263,8 @@ jobs:
             git clone -q --depth 1 https://github.com/freebsd/freebsd-ports.git "$HOME/ports"
             echo "ports tree: $(git -C "$HOME/ports" log -1 --format='%h %cs')"
             rm -rf "$HOME/ports/$ORIGIN" && cp -R "$ORIGIN" "$HOME/ports/$ORIGIN"
+            # UIDs/GIDs and the category Makefile, when the port needs them.
+            python3 -I tools/tree-edits.py "$ORIGIN" "$HOME/ports"
             poudriere ports -c -p ci -m null -M "$HOME/ports"
             poudriere jail -l
 
@@ -327,9 +363,11 @@ jobs:
               echo
               echo "### Ports patch"
               echo
+              # The summary holds at most 1 MiB: the first 400 lines.
               echo '```diff'
-              cat results/port/0001-*.patch 2>/dev/null || echo "no ports patch"
+              head -400 results/port/0001-*.patch 2>/dev/null || echo "no ports patch"
               echo '```'
+              ls -l results/port/0001-* 2>/dev/null || true
             } | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
@@ -352,17 +390,20 @@ jobs:
           # behind. Check which happened before trying again.
           . results/port/port-info.env
           patch_file=$(ls results/port/0001-*.patch 2>/dev/null | head -1 || true)
+          # Over ~900 KiB the update job also made an .xz, for Bugzilla.
+          xz_file=""
+          [ -n "$patch_file" ] && [ -f "$patch_file.xz" ] && xz_file="$patch_file.xz"
           export PATCH_LINE="no ports patch (the update job failed before making it)"
           if [ -n "$patch_file" ]; then
             if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-              gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber "$patch_file"
+              gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber "$patch_file" $xz_file
             else
               ok=false
               for attempt in 1 2 3; do
                 gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$(git rev-parse HEAD)" \
                     --title "$ORIGIN $VERSION (ports patch)" \
                     --notes "Ports patch for $ORIGIN $VERSION, against ports main $base. PR: branch $branch." \
-                    "$patch_file" && { ok=true; break; }
+                    "$patch_file" $xz_file && { ok=true; break; }
                 sleep 60
                 if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > /dev/null 2>&1; then
                   ok=true; break
@@ -375,14 +416,20 @@ jobs:
               done
               $ok
             fi
+            dl="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag"
             patch_name=$(basename "$patch_file")
-            PATCH_LINE="[$patch_name]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag/$patch_name), against ports main $base (git format-patch made on FreeBSD)"
+            PATCH_LINE="[$patch_name]($dl/$patch_name), against ports main $base (git format-patch made on FreeBSD)"
+            if [ -n "$xz_file" ]; then
+              PATCH_LINE="attach [$patch_name.xz]($dl/$patch_name.xz) (too big for Bugzilla uncompressed: $PATCH_LINE)"
+            fi
           fi
+          title="$ORIGIN: Update to $VERSION"
+          [ "${new_port:-0}" = 1 ] && title="$ORIGIN: New port at $VERSION"
           python3 -I tools/pr-body.py results > pr-body.md
           cat pr-body.md
           if gh pr view "$branch" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh pr edit "$branch" --repo "$GITHUB_REPOSITORY" --body-file pr-body.md
           else
             gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
-                --title "$ORIGIN: Update to $VERSION" --body-file pr-body.md
+                --title "$title" --body-file pr-body.md
           fi

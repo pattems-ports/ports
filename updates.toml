@@ -1,14 +1,21 @@
 # How tools/check.py finds new versions, one table per port origin.
 #
-#   source   where releases come from: "pypi"
-#   name     the project's name there
-#   ignore   optional regex: upstream versions to skip
-#   hold     optional reason: report new versions but start no update
-#   changes  optional changelog URL; {version} is replaced
-#   filed    after filing an update: { version = "1.2.3", bug = 300000 }
+#   source      where releases come from: "pypi" or "github"
+#   name        pypi: the project's name there
+#   repo        github: owner/repo (published, non-prerelease releases)
+#   tag_prefix  github: what the tags put before the version, e.g. "v"
+#   ignore      optional regex: upstream versions to skip
+#   hold        optional reason: report new versions but start no update
+#   changes     optional changelog URL; {version} is replaced
+#   filed       after filing: { version = "1.2.3", bug = 300000 }, plus
+#               attachment = <id> to have the next PR say which one to
+#               obsolete
+#   [<origin>.user]  a user and group the port adds to UIDs/GIDs:
+#               name, gecos, home (tools/tree-edits.py picks the number)
 #
-# A port is imported from ports main by the first check after it is added
-# here.
+# A port in the ports tree is imported from ports main by the first check
+# after it is added here. A new port is added here together with its
+# directory.
 
 ["biology/py-goatools"]
 source = "pypi"
