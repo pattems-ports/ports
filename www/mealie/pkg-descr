@@ -1,0 +1,4 @@
+Mealie is a self-hosted recipe manager and meal planner with a REST API
+backend and a reactive frontend. Recipes can be imported from a URL by
+scraping the page's structured data, organized into categories, tags and
+cookbooks, and turned into meal plans and shopping lists for a household.

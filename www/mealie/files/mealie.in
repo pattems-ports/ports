@@ -1,0 +1,66 @@
+#!/bin/sh
+
+# PROVIDE: mealie
+# REQUIRE: LOGIN
+# KEYWORD: shutdown
+#
+# Add the following lines to /etc/rc.conf to enable mealie:
+#
+# mealie_enable (bool):		Set to "YES" to enable mealie.
+#				Default: "NO"
+# mealie_user (str):		User to run mealie as.  Default: "mealie"
+# mealie_group (str):		Group to run mealie as.  Default: "mealie"
+# mealie_data_dir (str):	Database, images and backups (DATA_DIR).
+#				Default: "/var/db/mealie"
+# mealie_host (str):		Address to listen on.  Default: "0.0.0.0"
+# mealie_port (int):		Port to listen on.  Default: "9000"
+# mealie_base_url (str):	URL mealie is reached at, used in links and
+#				emails.  Default: "http://localhost:9000"
+# mealie_logfile (str):		Default: "/var/log/mealie/mealie.log"
+# mealie_env (str):		Other settings, e.g. "ALLOW_SIGNUP=true TZ=UTC".
+#				See https://docs.mealie.io/ (Backend Configuration).
+# mealie_env_file (str):	File with more settings in VAR=value form.
+
+. /etc/rc.subr
+
+name=mealie
+rcvar=mealie_enable
+
+load_rc_config $name
+
+: ${mealie_enable:="NO"}
+: ${mealie_user:="mealie"}
+: ${mealie_group:="mealie"}
+: ${mealie_data_dir:="/var/db/mealie"}
+: ${mealie_host:="0.0.0.0"}
+: ${mealie_port:="9000"}
+: ${mealie_base_url:="http://localhost:${mealie_port}"}
+: ${mealie_logfile:="/var/log/mealie/mealie.log"}
+
+pidfile="/var/run/${name}/${name}.pid"
+command="/usr/sbin/daemon"
+command_args="-f -R 10 -t ${name} -P ${pidfile} -o ${mealie_logfile} \
+    %%PYTHON_CMD%% -m mealie.main"
+mealie_chdir="${mealie_data_dir}"
+
+start_precmd="${name}_prestart"
+
+mealie_prestart()
+{
+	install -d -o ${mealie_user} -g ${mealie_group} -m 750 \
+	    "${mealie_data_dir}"
+	install -d -o ${mealie_user} -g ${mealie_group} -m 755 \
+	    "${pidfile%/*}" "${mealie_logfile%/*}"
+
+	export PYTHONDONTWRITEBYTECODE=1
+	export PYTHONUNBUFFERED=1
+	export PRODUCTION=true
+	export TESTING=false
+	export DATA_DIR="${mealie_data_dir}"
+	export API_HOST="${mealie_host}"
+	export API_PORT="${mealie_port}"
+	export BASE_URL="${mealie_base_url}"
+	export GIT_COMMIT_HASH="%%MEALIE_COMMIT%%"
+}
+
+run_rc_command "$1"

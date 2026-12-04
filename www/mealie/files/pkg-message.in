@@ -1,0 +1,27 @@
+[
+{ type: install
+  message: <<EOM
+To start mealie:
+
+  # sysrc mealie_enable=YES
+  # sysrc mealie_base_url=https://mealie.example.com
+  # service mealie start
+
+It listens on port 9000.  The first start creates the database in
+/var/db/mealie (mealie_data_dir) and runs migrations.  The first user is
+changeme@example.com, password MyPassword; change it right away.
+
+Other settings (SMTP, OIDC, LDAP, OpenAI, ...) go in mealie_env or in the
+file named by mealie_env_file.  See https://docs.mealie.io/ under
+Backend Configuration.  The log is /var/log/mealie/mealie.log.
+
+The AI features (OpenAI-compatible providers, recipe import from videos)
+need openai, and the video import also yt-dlp and ffmpeg.  Unless mealie
+was built with the AI option, install misc/py-openai and www/py-yt-dlp
+(which depends on ffmpeg), then restart mealie.
+
+To move an existing install over, stop it and point mealie_data_dir at its
+data directory (the one with mealie.db), owned by the mealie user.
+EOM
+}
+]

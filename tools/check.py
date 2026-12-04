@@ -155,6 +155,8 @@ def main():
             filed = cfg[origin].get('filed') or {}
             if filed.get('version') == makefile_info(ours_path)[0]:
                 state += f', filed as bug {filed.get("bug")}'
+            elif cfg[origin].get('hold'):
+                state += ', held, not to be filed yet'
             else:
                 to_file.append(f'{origin} {ours_v}')
         rows.append([origin, state])

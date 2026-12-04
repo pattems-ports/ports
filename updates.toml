@@ -5,7 +5,8 @@
 #   repo        github: owner/repo (published, non-prerelease releases)
 #   tag_prefix  github: what the tags put before the version, e.g. "v"
 #   ignore      optional regex: upstream versions to skip
-#   hold        optional reason: report new versions but start no update
+#   hold        optional reason: report new versions but start no update,
+#               and keep the port off the "To file" list
 #   changes     optional changelog URL; {version} is replaced
 #   filed       after filing: { version = "1.2.3", bug = 300000 }, plus
 #               attachment = <id> or [<id>, ...] to have the next PR say
@@ -78,3 +79,16 @@ changes = "https://github.com/strangetom/ingredient-parser/releases/tag/{version
 source = "pypi"
 name = "httpx-curl-cffi"
 changes = "https://github.com/vgavro/httpx-curl-cffi/releases/tag/v{version}"
+
+["www/mealie"]
+source = "github"
+repo = "mealie-recipes/mealie"
+tag_prefix = "v"
+changes = "https://github.com/mealie-recipes/mealie/releases/tag/v{version}"
+hold = "needs Python 3.14 (not the default yet) and textproc/dart-sass (bug 299287); builds with DEFAULT_VERSIONS+=python=3.14"
+review_exclude = ["files/packagejsons/"]
+
+["www/mealie".user]
+name = "mealie"
+gecos = "Mealie Daemon"
+home = "/nonexistent"

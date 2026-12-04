@@ -56,4 +56,6 @@ patch on a release, and the PR body (with the Bugzilla draft) in an issue
 `File <origin> <version>`. Record `filed` in a commit that says `Closes #N`.
 The daily check links that issue from its "To file" line.
 
-To pause a port, set `hold = "reason"` in its `updates.toml` entry.
+To pause a port, set `hold = "reason"` in its `updates.toml` entry: new
+versions are reported but not updated, and a port that isn't filed yet
+stays off the "To file" list.
