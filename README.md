@@ -49,4 +49,11 @@ with `test` ticked and the port's current version: everything runs on
 FreeBSD, and the PR body and ports patch go to the run summary instead of
 a branch, release and PR.
 
+To file a port that is up to date here but not filed yet (a new port, or
+one whose update was merged without filing), run `port-update.yml` by
+hand with `file` ticked and the current version: the same runs, the
+patch on a release, and the PR body (with the Bugzilla draft) in an issue
+`File <origin> <version>`. Record `filed` in a commit that says `Closes #N`.
+The daily check links that issue from its "To file" line.
+
 To pause a port, set `hold = "reason"` in its `updates.toml` entry.

@@ -16,11 +16,14 @@
 # Started by check.yml, or by hand. A test run (input test) takes the
 # port's current version and leaves the Makefile alone; everything else
 # runs, but the pr job only writes the PR body to the run summary: no
-# branch, release or PR. Its run name ends in "(test)", which check.py
-# never matches.
+# branch, release or PR. A file run (input file, by hand) is for a port
+# that is up to date here but not filed: the current version too, and the
+# ports patch goes on a release as usual, but the body goes to an issue
+# "File <origin> <version>" instead of a PR (there is nothing to commit).
+# Their run names end in "(test)" or "(file)", which check.py never matches.
 name: Port update
 
-run-name: Port update ${{ inputs.origin }} ${{ inputs.version }}${{ inputs.test && ' (test)' || '' }}
+run-name: Port update ${{ inputs.origin }} ${{ inputs.version }}${{ inputs.test && ' (test)' || '' }}${{ inputs.file && ' (file)' || '' }}
 
 on:
   workflow_dispatch:
@@ -29,25 +32,31 @@ on:
         description: Port origin from updates.toml (e.g. biology/py-goatools)
         required: true
       version:
-        description: New upstream version (for a test, the current one)
+        description: New upstream version (for a test or file run, the current one)
         required: true
       test:
         description: Test run, no branch, release or PR
+        type: boolean
+        default: false
+      file:
+        description: File run, the current version, release + issue instead of a PR
         type: boolean
         default: false
 
 permissions:
   contents: write
   pull-requests: write
+  issues: write
 
 concurrency:
-  group: port-update-${{ inputs.origin }}-${{ inputs.version }}-${{ inputs.test }}
+  group: port-update-${{ inputs.origin }}-${{ inputs.version }}-${{ inputs.test }}-${{ inputs.file }}
   cancel-in-progress: false
 
 env:
   ORIGIN: ${{ inputs.origin }}
   VERSION: ${{ inputs.version }}
   TEST: ${{ inputs.test }}
+  FILE: ${{ inputs.file }}
 
 jobs:
   update:
@@ -83,8 +92,12 @@ jobs:
         id: update
         run: |
           # Its key=value outputs also go to port-info.env, for the VM steps.
+          if [ "$TEST" = true ] && [ "$FILE" = true ]; then
+            echo "::error::test and file exclude each other"; exit 1
+          fi
+          # Both take the current version and leave the Makefile alone.
           flags=""
-          [ "$TEST" = true ] && flags="--test"
+          if [ "$TEST" = true ] || [ "$FILE" = true ]; then flags="--test"; fi
           python3 -I tools/port-update.py $flags "$ORIGIN" "$VERSION" | tee port-info.env
           cat commit-msg.txt
           git diff
@@ -344,7 +357,7 @@ jobs:
         with:
           path: results
 
-      - name: Open the pull request
+      - name: Open the pull request (the issue, for a file run)
         env:
           GH_TOKEN: ${{ github.token }}
           OLD: ${{ needs.update.outputs.old_version }}
@@ -377,17 +390,27 @@ jobs:
           fi
           branch="update/$SLUG-$VERSION"
           tag="$SLUG-$VERSION"
-          # The updated port on top of the current main (a branch from an
-          # older main would carry older workflow files, which this token
-          # may not push).
-          git fetch -q origin main
-          git checkout -q -B "$branch" FETCH_HEAD
-          rm -rf "$ORIGIN" && cp -R "results/port/$ORIGIN" "$ORIGIN"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A "$ORIGIN"
-          git commit -q -m "$ORIGIN: Update to $VERSION"
-          git push -q -f origin "$branch"
+          issue_title="File $ORIGIN $VERSION"
+          if [ "$FILE" = true ]; then
+            # Nothing to commit: the release hangs off main.
+            git fetch -q origin main
+            target=$(git rev-parse FETCH_HEAD)
+            where="For filing: issue \"$issue_title\"."
+          else
+            # The updated port on top of the current main (a branch from an
+            # older main would carry older workflow files, which this token
+            # may not push).
+            git fetch -q origin main
+            git checkout -q -B "$branch" FETCH_HEAD
+            rm -rf "$ORIGIN" && cp -R "results/port/$ORIGIN" "$ORIGIN"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A "$ORIGIN"
+            git commit -q -m "$ORIGIN: Update to $VERSION"
+            git push -q -f origin "$branch"
+            target=$(git rev-parse HEAD)
+            where="PR: branch $branch."
+          fi
           # The ports patch goes on a release of its own, for a stable link.
           # gh uploads to a draft and then publishes it; a network error can
           # fail the command after the release went live, or leave a draft
@@ -406,9 +429,9 @@ jobs:
             else
               ok=false
               for attempt in 1 2 3; do
-                gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$(git rev-parse HEAD)" \
+                gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$target" \
                     --title "$ORIGIN $VERSION (ports patch)" \
-                    --notes "Ports patch for $ORIGIN $VERSION, against ports main $base. PR: branch $branch." \
+                    --notes "Ports patch for $ORIGIN $VERSION, against ports main $base. $where" \
                     "$patch_file" $xz_file $review_file && { ok=true; break; }
                 sleep 60
                 if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > /dev/null 2>&1; then
@@ -437,7 +460,16 @@ jobs:
           [ "${new_port:-0}" = 1 ] && title="$ORIGIN: New port at $VERSION"
           python3 -I tools/pr-body.py results > pr-body.md
           cat pr-body.md
-          if gh pr view "$branch" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+          if [ "$FILE" = true ]; then
+            # One open issue per origin and version: a rerun updates it.
+            n=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 200 \
+                --json number,title --jq ".[] | select(.title == \"$issue_title\") | .number" | head -1)
+            if [ -n "$n" ]; then
+              gh issue edit "$n" --repo "$GITHUB_REPOSITORY" --body-file pr-body.md
+            else
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$issue_title" --body-file pr-body.md
+            fi
+          elif gh pr view "$branch" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh pr edit "$branch" --repo "$GITHUB_REPOSITORY" --body-file pr-body.md
           else
             gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \

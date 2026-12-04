@@ -4,7 +4,8 @@
     pr-body.py <results dir>
 
 Environment: ORIGIN, VERSION, OLD, TESTPORT (the testport jobs' result),
-RUN_URL, PATCH_LINE (markdown for the ports patch). Prints the body.
+RUN_URL, PATCH_LINE (markdown for the ports patch), FILE (true: a file
+run, the body of an issue). Prints the body.
 """
 import os
 import re
@@ -58,8 +59,12 @@ def main(results):
     deps = text(f'{results}/port/dependents.txt').split()
     diff = requires_diff(c, old, version)
 
-    b = [f'Update of {origin} from {old} to {version}, made by '
-         f'[port-update.yml]({e["RUN_URL"]}).', '']
+    made = f'made by [port-update.yml]({e["RUN_URL"]})'
+    if e.get('FILE') == 'true':
+        b = [f'{origin} {version}, up to date here, for filing; {made}. Record the bug '
+             f'(and attachments) as `filed` in updates.toml, which closes this issue.', '']
+    else:
+        b = [f'Update of {origin} from {old} to {version}, {made}.', '']
     if env_file(f'{results}/port/port-info.env').get('new_port') == '1':
         b[0] += ' Not in the ports tree yet: the ports patch adds it.'
     b.append('- `poudriere testport -b latest`: ' +

@@ -18,6 +18,7 @@ permissions:
   contents: write
   actions: write
   pull-requests: read
+  issues: read
 
 concurrency:
   group: check

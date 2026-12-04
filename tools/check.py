@@ -222,7 +222,21 @@ def main():
            '| Origin | Here | Ports main | Upstream | State |', '|---|---|---|---|---|']
     out += ['| ' + ' | '.join(r) + ' |' for r in table]
     if to_file:
-        out += ['', '**To file:** ' + ', '.join(to_file)]
+        # With the open "File <origin> <version>" issue of a file run, if any.
+        try:
+            issues = json.loads(gh('issue', 'list', '--repo', os.environ['GITHUB_REPOSITORY'],
+                                   '--state', 'open', '--limit', '200',
+                                   '--json', 'title,url'))
+        except subprocess.CalledProcessError:
+            issues = []
+        items = []
+        for entry in to_file:
+            origin = entry.split(' ')[0]
+            url = next((i['url'] for i in issues if i['title'].startswith(f'File {origin} ')),
+                       None)
+            items.append(f'{entry} ([issue]({url}))' if url else
+                         f'{entry} (no file run yet: port-update.yml with file)')
+        out += ['', '**To file:** ' + ', '.join(items)]
     for w in warnings:
         out.append(f'\n**Warning:** {w}')
         print(f'::warning::{w}')
