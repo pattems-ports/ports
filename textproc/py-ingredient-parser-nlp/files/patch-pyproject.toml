@@ -1,0 +1,22 @@
+-- The ports tree has setuptools 63, which predates PEP 639 (setuptools 77):
+-- a license table instead of an SPDX string, no license-files.
+
+--- pyproject.toml.orig	2026-12-04 01:38:20 UTC
++++ pyproject.toml
+@@ -1,5 +1,5 @@
+ [build-system]
+-requires = ["setuptools >= 77.0.3"]
++requires = ["setuptools >= 61"]
+ build-backend = "setuptools.build_meta"
+ 
+ [project]
+@@ -8,8 +8,7 @@ readme = "README.md"
+ dynamic = ["version"]
+ description = "A Python package to parse structured information from recipe ingredient sentences"
+ readme = "README.md"
+-license = "MIT"
+-license-files = ["LICENSE"]
++license = {text = "MIT"}
+ requires-python = ">=3.11"
+ keywords = ["recipe", "ingredient", "ingredients", "nlp", "parsing" ]
+ authors = [

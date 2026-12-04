@@ -1,0 +1,3 @@
+recipe-scrapers extracts recipes (title, ingredients, instructions, times,
+yields, nutrients, images and more) from the pages of several hundred
+recipe websites, and from any page that carries schema.org Recipe data.

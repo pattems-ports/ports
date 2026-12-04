@@ -63,3 +63,18 @@ lock_versions = { NEXT_VERSION = "next" }
 name = "seerr"
 gecos = "Seerr"
 home = "/nonexistent"
+
+["www/py-recipe-scrapers"]
+source = "pypi"
+name = "recipe-scrapers"
+changes = "https://github.com/hhursev/recipe-scrapers/releases/tag/{version}"
+
+["textproc/py-ingredient-parser-nlp"]
+source = "pypi"
+name = "ingredient-parser-nlp"
+changes = "https://github.com/strangetom/ingredient-parser/releases/tag/{version}"
+
+["www/py-httpx-curl-cffi"]
+source = "pypi"
+name = "httpx-curl-cffi"
+changes = "https://github.com/vgavro/httpx-curl-cffi/releases/tag/v{version}"

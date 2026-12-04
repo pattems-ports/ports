@@ -1,0 +1,4 @@
+httpx-curl-cffi is a transport for the httpx HTTP client that sends
+requests through curl_cffi, the Python bindings for curl-impersonate.
+Requests then carry the TLS and HTTP/2 fingerprints of a real browser,
+while the code keeps using the httpx API, sync or async.

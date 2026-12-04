@@ -1,0 +1,7 @@
+ingredient-parser takes recipe ingredient sentences such as "3 pounds
+pork shoulder, cut into 2-inch chunks" and returns their parts: name,
+amount and unit, size, preparation, purpose and comment, each with a
+confidence score. It uses a model trained on labelled ingredient
+sentences, shipped with the package.
+
+The NLTK part-of-speech tagger it needs is installed with it.
