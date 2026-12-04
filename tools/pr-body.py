@@ -118,8 +118,15 @@ def main(results):
         if filed.get('bug') and filed.get('version') != version and len(commit) > 2:
             b += ['', f'Since {filed.get("version")}:', *commit[2:], '']
         if uid:
-            b.append(f'The {c["user"]["name"]} user and group get UID/GID {uid}, the first '
-                     f'number from 400 free in both UIDs and GIDs on main as of today.')
+            who = f'The {c["user"]["name"]} user and group'
+            if str(c['user'].get('uid')) == uid:
+                b.append(f'{who} keep UID/GID {uid}, as filed (still free on main).')
+            elif info.get('uid_taken'):
+                b.append(f'{who} move to UID/GID {uid}: the {info["uid_taken"]} filed '
+                         f'earlier has been taken on main since.')
+            else:
+                b.append(f'{who} get UID/GID {uid}, the first number from 400 free in '
+                         f'both UIDs and GIDs on main as of today.')
     else:
         b.append(f'Update to {version}.')
         if len(commit) > 2:

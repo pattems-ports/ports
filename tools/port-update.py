@@ -15,6 +15,7 @@ and prints key=value lines for the workflow.
 as it is (a test run of port-update.yml).
 """
 import io
+import json
 import os
 import re
 import sys
@@ -65,6 +66,27 @@ def refresh_packagejsons(c, version, port):
     return want
 
 
+def lock_version(port, pkg):
+    """The version of npm package <pkg> in files/packagejsons' lockfile."""
+    pj = os.path.join(port, 'files', 'packagejsons')
+    pnpm = os.path.join(pj, 'pnpm-lock.yaml')
+    npm = os.path.join(pj, 'package-lock.json')
+    if os.path.exists(pnpm):
+        # packages section: "  next@16.4.2:" (pnpm 9+), "  /next@16.4.2:" (older)
+        found = set(re.findall(rf'^  /?{re.escape(pkg)}@([0-9][^:(\s]*):$',
+                               portlib.read(pnpm), re.M))
+    elif os.path.exists(npm):
+        found = {v['version'] for k, v in json.loads(portlib.read(npm)).get('packages', {}).items()
+                 if k.endswith(f'node_modules/{pkg}') and 'version' in v}
+    else:
+        raise SystemExit('lock_versions: no pnpm-lock.yaml or package-lock.json '
+                         'in files/packagejsons')
+    if len(found) != 1:
+        raise SystemExit(f'lock_versions: {pkg} has {len(found)} versions in the lockfile '
+                         f'({" ".join(sorted(found))}), expected one')
+    return found.pop()
+
+
 def main(origin, version, test=False):
     cfg = portlib.load_config()
     if origin not in cfg:
@@ -89,12 +111,30 @@ def main(origin, version, test=False):
         mk = re.sub(r'^PORTREVISION=[ \t]*\S+\n', '', mk, flags=re.M)
         portlib.write(mk_path, mk)
     refreshed = refresh_packagejsons(c, version, port)
+    # Makefile variables that follow a package in the lockfile (a distfile
+    # that must match it, e.g. NEXT_VERSION for @next/swc-wasm-nodejs).
+    bumped = []
+    if c.get('lock_versions'):
+        mk = portlib.read(mk_path)
+        for var, pkg in c['lock_versions'].items():
+            want, have = lock_version(port, pkg), portlib.var(mk, var)
+            if have is None:
+                raise SystemExit(f'lock_versions: the Makefile sets no {var}')
+            if want != have:
+                if test:
+                    raise SystemExit(f'--test: {var} is {have}, the lockfile has {pkg} {want}')
+                mk = portlib.set_var(mk, var, want)
+                bumped.append(f'- {var}: {have} -> {want} ({pkg} in the lockfile)')
+        portlib.write(mk_path, mk)
     url = portlib.changes_url(c, version)
     msg = [f'{origin}: Update to {version}']
     if url:
         msg += ['', f'Changes: {url}']
+    if refreshed or bumped:
+        msg.append('')
     if refreshed:
-        msg += ['', '- Update files/packagejsons from the release']
+        msg.append('- Update files/packagejsons from the release')
+    msg += bumped
     portlib.write(os.path.join(portlib.ROOT, 'commit-msg.txt'), '\n'.join(msg) + '\n')
     descr = portlib.read(os.path.join(port, 'pkg-descr')).strip()
     portlib.write(os.path.join(portlib.ROOT, 'commit-msg-new.txt'),

@@ -4,8 +4,10 @@
     tree-edits.py <origin> <ports tree>
 
 From updates.toml, regenerated against the given tree every time:
-- the `user` table: the user and group in UIDs and GIDs, with the lowest
-  number from 400 up that is free in both files;
+- the `user` table: the user and group in UIDs and GIDs. Its `uid` (the
+  number already filed) when that is still free in both files; otherwise
+  the lowest number from 400 up that is free in both and not the `uid` of
+  another port here;
 - the category Makefile: `SUBDIR += <port>`, when the port isn't listed.
 Each edit is skipped when the tree already has it, so for a committed
 port this does nothing. Prints uid=<number> for a user that is in the
@@ -44,17 +46,24 @@ def insert_sorted(lines, new, new_id):
     return lines + [new]
 
 
-def add_user(tree, u):
+def add_user(tree, u, reserved=()):
+    """(number, changed files, taken): taken is the filed uid when main
+    has given it to someone else since. reserved: the numbers filed for
+    other ports here."""
     up, gp = os.path.join(tree, 'UIDs'), os.path.join(tree, 'GIDs')
     uids, gids = (portlib.read(p).split('\n') for p in (up, gp))
     ue, ge = entries(uids), entries(gids)
-    name, changed = u['name'], []
+    name, changed, taken = u['name'], [], None
     n = ue.get(name, ge.get(name))
     if n is None:
         used = set(ue.values()) | set(ge.values())
-        n = FIRST_ID
-        while n in used:
-            n += 1
+        if u.get('uid') is not None and u['uid'] not in used:
+            n = u['uid']
+        else:
+            taken = u.get('uid')
+            n = FIRST_ID
+            while n in used or n in reserved:
+                n += 1
     if name not in ue:
         line = (f'{name}:*:{n}:{n}::0:0:{u.get("gecos", name)}:'
                 f'{u.get("home", "/nonexistent")}:/usr/sbin/nologin')
@@ -63,7 +72,7 @@ def add_user(tree, u):
     if name not in ge:
         portlib.write(gp, '\n'.join(insert_sorted(gids, f'{name}:*:{n}:', n)))
         changed.append('GIDs')
-    return n, changed
+    return n, changed, taken
 
 
 def add_subdir(tree, origin):
@@ -84,14 +93,19 @@ def add_subdir(tree, origin):
 
 
 def main(origin, tree):
-    c = portlib.load_config().get(origin)
+    cfg = portlib.load_config()
+    c = cfg.get(origin)
     if c is None:
         raise SystemExit(f'{origin} is not in updates.toml')
     changed = add_subdir(tree, origin)
     if c.get('user'):
-        n, ch = add_user(tree, c['user'])
+        reserved = {o['user']['uid'] for k, o in cfg.items()
+                    if k != origin and o.get('user', {}).get('uid') is not None}
+        n, ch, taken = add_user(tree, c['user'], reserved)
         changed += ch
         print(f'uid={n}')
+        if taken is not None:
+            print(f'uid_taken={taken}')
     for p in changed:
         print(f'changed={p}')
 

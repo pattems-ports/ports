@@ -194,7 +194,7 @@ jobs:
           # The tree-level edits, against this tree (the UID number the
           # patch proposes comes from here).
           python3 -I tools/tree-edits.py "$ORIGIN" "$W/ports" | tee tree-edits.txt
-          grep '^uid=' tree-edits.txt >> port-info.env || true
+          grep -E '^uid(_taken)?=' tree-edits.txt >> port-info.env || true
           msg=commit-msg.txt
           [ "$new_port" = 1 ] && msg=commit-msg-new.txt
           if grep -rlI "$(printf '\r')" "$W/ports/$ORIGIN" "$msg"; then

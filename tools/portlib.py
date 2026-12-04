@@ -33,10 +33,19 @@ def load_config():
                 or re.search(r'\s', p) for p in rx):
             raise SystemExit(f'updates.toml: {origin}: review_exclude must be a list of '
                              f'paths inside the port')
+        lv = c.get('lock_versions', {})
+        if not isinstance(lv, dict) or any(
+                not re.fullmatch(r'[A-Z][A-Z0-9_]*', k) or not isinstance(p, str)
+                or not re.fullmatch(r'(@[a-z0-9._-]+/)?[a-z0-9._-]+', p) for k, p in lv.items()):
+            raise SystemExit(f'updates.toml: {origin}: lock_versions must map Makefile '
+                             f'variables to npm package names')
         u = c.get('user')
         if u is not None:
             if not USER_RE.match(u.get('name', '')):
                 raise SystemExit(f'updates.toml: {origin}: user needs a valid name')
+            if 'uid' in u and not (isinstance(u['uid'], int) and 400 <= u['uid'] < 1000):
+                raise SystemExit(f'updates.toml: {origin}: user uid must be a number '
+                                 f'from 400 to 999')
             for k in ('gecos', 'home'):
                 if ':' in u.get(k, '') or '\n' in u.get(k, ''):
                     raise SystemExit(f'updates.toml: {origin}: bad user {k}')
