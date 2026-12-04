@@ -1,0 +1,20 @@
+[
+{ type: install
+  message: <<EOM
+To start seerr:
+
+  # sysrc seerr_enable=YES
+  # service seerr start
+
+Then open http://<host>:5055/ to run the setup wizard.
+
+Settings, the SQLite database, logs and the image cache live in
+/var/db/seerr (seerr_config in rc.conf).  To migrate an existing
+Overseerr or Jellyseerr install, stop it and copy its config
+directory there, owned by %%USERS%%; seerr converts it on first start.
+
+Run "service seerr describe" or read the comments in
+%%PREFIX%%/etc/rc.d/seerr for the rc.conf knobs.
+EOM
+}
+]

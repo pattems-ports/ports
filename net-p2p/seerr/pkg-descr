@@ -1,0 +1,7 @@
+Seerr is a media request and discovery manager for Jellyfin, Plex and
+Emby. Users browse and request movies and TV shows through a web
+interface; approved requests are passed on to Sonarr and Radarr, and
+availability is synced back from the media server.
+
+Seerr is the merger of the Overseerr and Jellyseerr projects and can
+take over the configuration and database of either.

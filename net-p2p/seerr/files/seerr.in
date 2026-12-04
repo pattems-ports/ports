@@ -1,0 +1,68 @@
+#!/bin/sh
+
+# PROVIDE: seerr
+# REQUIRE: LOGIN NETWORKING
+# KEYWORD: shutdown
+#
+# Add the following lines to /etc/rc.conf to enable seerr:
+#
+# seerr_enable (bool):	Set to YES to enable seerr.
+#			Default: NO
+# seerr_user (str):	User to run as. Default: %%USERS%%
+# seerr_group (str):	Group to run as. Default: %%USERS%%
+# seerr_host (str):	Address to listen on. Default: all addresses
+# seerr_port (int):	Port to listen on. Default: 5055
+# seerr_config (str):	Config directory; holds settings.json, the
+#			database, logs and the image cache.
+#			Default: /var/db/seerr
+#			(Next.js's own cache is in %%CACHEDIR%%.)
+# seerr_logfile (str):	Log file for stdout and stderr.
+#			Default: /var/log/seerr.log
+# seerr_env (str):	Extra environment variables, for example
+#			"DB_TYPE=postgres DB_HOST=db.example.org".
+
+. /etc/rc.subr
+
+name=seerr
+rcvar=seerr_enable
+
+load_rc_config $name
+
+: ${seerr_enable:=NO}
+: ${seerr_user:=%%USERS%%}
+: ${seerr_group:=%%USERS%%}
+: ${seerr_host:=}
+: ${seerr_port:=5055}
+: ${seerr_config:=/var/db/seerr}
+: ${seerr_logfile:=/var/log/seerr.log}
+
+pidfile=/var/run/${name}/${name}.pid
+procname=/usr/sbin/daemon
+command=/usr/sbin/daemon
+command_args="-f -H -o ${seerr_logfile} -P ${pidfile} -r -t ${name} \
+	%%LOCALBASE%%/bin/node %%APPDIR%%/dist/index.js"
+seerr_chdir=%%APPDIR%%
+
+seerr_env="${seerr_env} \
+	NODE_ENV=production \
+	NEXT_TELEMETRY_DISABLED=1 \
+	PORT=${seerr_port} \
+	CONFIG_DIRECTORY=${seerr_config}"
+if [ -n "${seerr_host}" ]; then
+	seerr_env="${seerr_env} HOST=${seerr_host}"
+fi
+
+start_precmd=seerr_precmd
+
+seerr_precmd()
+{
+	install -d -o ${seerr_user} -g ${seerr_group} -m 750 ${seerr_config}
+	install -d -o ${seerr_user} -g ${seerr_group} -m 750 %%CACHEDIR%%
+	install -d -o ${seerr_user} -g ${seerr_group} -m 755 /var/run/${name}
+	if [ ! -e ${seerr_logfile} ]; then
+		install -o ${seerr_user} -g ${seerr_group} -m 640 \
+			/dev/null ${seerr_logfile}
+	fi
+}
+
+run_rc_command "$1"

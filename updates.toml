@@ -14,7 +14,8 @@
 #               ["files/packagejsons/"]): the update job also makes the
 #               ports patch without them, as a second attachment for review
 #   [<origin>.user]  a user and group the port adds to UIDs/GIDs:
-#               name, gecos, home (tools/tree-edits.py picks the number)
+#               name, gecos, home; uid = the number once it is filed
+#               (tools/tree-edits.py picks one while there is none)
 #
 # A port in the ports tree is imported from ports main by the first check
 # after it is added here. A new port is added here together with its
@@ -47,4 +48,18 @@ review_exclude = ["files/packagejsons/"]
 ["multimedia/audiobookshelf".user]
 name = "audiobookshelf"
 gecos = "Audiobookshelf Daemon"
+home = "/nonexistent"
+uid = 410
+
+["net-p2p/seerr"]
+source = "github"
+repo = "seerr-team/seerr"
+tag_prefix = "v"
+changes = "https://github.com/seerr-team/seerr/releases/tag/v{version}"
+review_exclude = ["files/packagejsons/"]
+lock_versions = { NEXT_VERSION = "next" }
+
+["net-p2p/seerr".user]
+name = "seerr"
+gecos = "Seerr"
 home = "/nonexistent"

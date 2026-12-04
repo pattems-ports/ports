@@ -1,0 +1,9 @@
+TIMESTAMP = 1796341941
+SHA256 (swc-wasm-nodejs-16.4.2.tgz) = 81fa934700bce45dfa5889f70e26112e850b6561adae3ab5b06695beffd904ab
+SIZE (swc-wasm-nodejs-16.4.2.tgz) = 6872347
+SHA256 (pnpm-10.24.0.tgz) = 8e2093e7fc1e31a6ff326621887d7afa3bb4554bb54f57f74ef1576d8e2c7dbf
+SIZE (pnpm-10.24.0.tgz) = 4351621
+SHA256 (seerr-3.5.2-node-modules.tar.gz) = 8f67b4064a0ebba298ce36236ae9d461b3c1930ffb9ccfa07ea62004252b62d3
+SIZE (seerr-3.5.2-node-modules.tar.gz) = 170522162
+SHA256 (seerr-team-seerr-v3.5.2_GH0.tar.gz) = d4340a2eb2c11e30dc7fbb600eb576e5694226580a3405e2879b768a3b53bb12
+SIZE (seerr-team-seerr-v3.5.2_GH0.tar.gz) = 3041050
