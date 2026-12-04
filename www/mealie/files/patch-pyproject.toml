@@ -1,10 +1,10 @@
 -- The ports tree has setuptools 63: no exact pin, and a license table
 -- instead of an SPDX string (PEP 639 needs setuptools 77).
 
---- pyproject.toml.orig	2026-12-04 02:43:58 UTC
+--- pyproject.toml.orig	2026-12-04 17:43:09 UTC
 +++ pyproject.toml
 @@ -3,7 +3,7 @@ authors = [{ name = "Hayden", email = "hay-kot@pm.me" 
- version = "3.28.0"
+ version = "3.32.0"
  description = "A Recipe Manager"
  authors = [{ name = "Hayden", email = "hay-kot@pm.me" }]
 -license = "AGPL-3.0-only"
@@ -12,11 +12,11 @@
  requires-python = ">=3.14,<3.15"
  dependencies = [
      "Jinja2==3.1.6",
-@@ -83,7 +83,7 @@ dev = [
+@@ -89,7 +89,7 @@ dev = [
  ]
  
  [build-system]
--requires = ["setuptools==84.0.0"]
+-requires = ["setuptools==84.2.1"]
 +requires = ["setuptools>=61"]
  build-backend = "setuptools.build_meta"
  

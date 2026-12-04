@@ -1,7 +1,9 @@
-TIMESTAMP = 1796375649
-SHA256 (pnpm-11.23.0.tgz) = 92a675b0c3b922ea9e03cbfce8c1c2d1182cface18357453a7042478df789e26
-SIZE (pnpm-11.23.0.tgz) = 9266642
-SHA256 (mealie-3.28.0-node-modules.tar.gz) = 54d7230f04e5bc2b7fe2996a67c9624101cf2e57f337599bc66291fd09568717
-SIZE (mealie-3.28.0-node-modules.tar.gz) = 146720159
-SHA256 (mealie-recipes-mealie-v3.28.0_GH0.tar.gz) = 2d902403f4b11a7d0f6e3b4f7f10cced63278284722b73e931ce6603366f8be5
-SIZE (mealie-recipes-mealie-v3.28.0_GH0.tar.gz) = 18324295
+TIMESTAMP = 1796406180
+SHA256 (pnpm-12.24.0.tgz) = bb438b3125e8148c073bb8b99f26561360de3ecf2fefc708eaeb5017665cee42
+SIZE (pnpm-12.24.0.tgz) = 1274490
+SHA256 (pnpm-exe.freebsd-x64-12.24.0.tgz) = e0eed6fe82e11b1aac1835a6e3d31b06580517f3f7dbe6da3cd9d8686c81cbc1
+SIZE (pnpm-exe.freebsd-x64-12.24.0.tgz) = 26213418
+SHA256 (mealie-3.32.0-node-modules.tar.gz) = 773b39bc8a8bcea733accccd1acb7cf7dda2408a0a1c1b576823735f34cbd130
+SIZE (mealie-3.32.0-node-modules.tar.gz) = 152571311
+SHA256 (mealie-recipes-mealie-v3.32.0_GH0.tar.gz) = c4683ae836ac44ae0025e8c4d7a52892629bbcc5a934c0d524a7c2b46dde6803
+SIZE (mealie-recipes-mealie-v3.32.0_GH0.tar.gz) = 19972161

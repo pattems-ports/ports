@@ -1,6 +1,6 @@
 PORTNAME=	mealie
 DISTVERSIONPREFIX=	v
-DISTVERSION=	3.28.0
+DISTVERSION=	3.32.0
 CATEGORIES=	www
 
 MAINTAINER=	patrick@crandol.com
@@ -25,8 +25,10 @@ RUN_DEPENDS=	${PYTHON_PKGNAMEPREFIX}alembic>0:databases/py-alembic@${PY_FLAVOR} 
 		${PYTHON_PKGNAMEPREFIX}authlib>0:security/py-authlib@${PY_FLAVOR} \
 		${PYTHON_PKGNAMEPREFIX}bcrypt>0:security/py-bcrypt@${PY_FLAVOR} \
 		${PYTHON_PKGNAMEPREFIX}beautifulsoup4>0:www/py-beautifulsoup4@${PY_FLAVOR} \
+		${PYTHON_PKGNAMEPREFIX}curl-cffi>0:ftp/py-curl-cffi@${PY_FLAVOR} \
 		${PYTHON_PKGNAMEPREFIX}extruct>0:www/py-extruct@${PY_FLAVOR} \
 		${PYTHON_PKGNAMEPREFIX}fastapi>0:www/py-fastapi@${PY_FLAVOR} \
+		${PYTHON_PKGNAMEPREFIX}fpdf2>0:print/py-fpdf2@${PY_FLAVOR} \
 		${PYTHON_PKGNAMEPREFIX}html2text>0:textproc/py-html2text@${PY_FLAVOR} \
 		${PYTHON_PKGNAMEPREFIX}httptools>0:www/py-httptools@${PY_FLAVOR} \
 		${PYTHON_PKGNAMEPREFIX}httpx>0:www/py-httpx@${PY_FLAVOR} \
@@ -36,6 +38,7 @@ RUN_DEPENDS=	${PYTHON_PKGNAMEPREFIX}alembic>0:databases/py-alembic@${PY_FLAVOR} 
 		${PYTHON_PKGNAMEPREFIX}itsdangerous>0:security/py-itsdangerous@${PY_FLAVOR} \
 		${PYTHON_PKGNAMEPREFIX}Jinja2>0:devel/py-Jinja2@${PY_FLAVOR} \
 		${PYTHON_PKGNAMEPREFIX}lxml>0:devel/py-lxml@${PY_FLAVOR} \
+		${PYTHON_PKGNAMEPREFIX}odfpy>0:devel/py-odfpy@${PY_FLAVOR} \
 		${PYTHON_PKGNAMEPREFIX}orjson>0:devel/py-orjson@${PY_FLAVOR} \
 		${PYTHON_PKGNAMEPREFIX}paho-mqtt>0:net/py-paho-mqtt@${PY_FLAVOR} \
 		${PYTHON_PKGNAMEPREFIX}pillow>0:graphics/py-pillow@${PY_FLAVOR} \
@@ -45,7 +48,9 @@ RUN_DEPENDS=	${PYTHON_PKGNAMEPREFIX}alembic>0:databases/py-alembic@${PY_FLAVOR} 
 		${PYTHON_PKGNAMEPREFIX}pydantic-settings>0:devel/py-pydantic-settings@${PY_FLAVOR} \
 		${PYTHON_PKGNAMEPREFIX}pyhumps>0:textproc/py-humps@${PY_FLAVOR} \
 		${PYTHON_PKGNAMEPREFIX}pyjwt>0:www/py-pyjwt@${PY_FLAVOR} \
+		${PYTHON_PKGNAMEPREFIX}pypdf>0:print/py-pypdf@${PY_FLAVOR} \
 		${PYTHON_PKGNAMEPREFIX}python-dateutil>0:devel/py-python-dateutil@${PY_FLAVOR} \
+		${PYTHON_PKGNAMEPREFIX}python-docx>0:textproc/py-python-docx@${PY_FLAVOR} \
 		${PYTHON_PKGNAMEPREFIX}python-dotenv>0:www/py-python-dotenv@${PY_FLAVOR} \
 		${PYTHON_PKGNAMEPREFIX}python-ldap>0:net/py-python-ldap@${PY_FLAVOR} \
 		${PYTHON_PKGNAMEPREFIX}python-multipart>0:www/py-python-multipart@${PY_FLAVOR} \
@@ -56,6 +61,7 @@ RUN_DEPENDS=	${PYTHON_PKGNAMEPREFIX}alembic>0:databases/py-alembic@${PY_FLAVOR} 
 		${PYTHON_PKGNAMEPREFIX}requests>0:www/py-requests@${PY_FLAVOR} \
 		${PYTHON_PKGNAMEPREFIX}sqlalchemy20>=2:databases/py-sqlalchemy20@${PY_FLAVOR} \
 		${PYTHON_PKGNAMEPREFIX}sqlite3>0:databases/py-sqlite3@${PY_FLAVOR} \
+		${PYTHON_PKGNAMEPREFIX}striprtf>0:textproc/py-striprtf@${PY_FLAVOR} \
 		${PYTHON_PKGNAMEPREFIX}text-unidecode>0:converters/py-text-unidecode@${PY_FLAVOR} \
 		${PYTHON_PKGNAMEPREFIX}typing-extensions>0:devel/py-typing-extensions@${PY_FLAVOR} \
 		${PYTHON_PKGNAMEPREFIX}tzdata>0:devel/py-tzdata@${PY_FLAVOR} \
@@ -67,7 +73,7 @@ RUN_DEPENDS=	${PYTHON_PKGNAMEPREFIX}alembic>0:databases/py-alembic@${PY_FLAVOR} 
 # Mealie requires Python 3.14 (PEP 758 except clauses). Until 3.14 is the
 # default, build it with DEFAULT_VERSIONS+=python=3.14, which builds every
 # py-* dependency for 3.14.
-USES=		nodejs:24,build npm:pnpm python:3.14+
+USES=		nodejs:26,build npm:pnpm python:3.14+
 USE_GITHUB=	yes
 GH_ACCOUNT=	mealie-recipes
 USE_PYTHON=	autoplist concurrent pep517
@@ -90,7 +96,7 @@ MAKE_ENV+=	CI=true \
 
 # frontend/package.json also has devEngines.packageManager, which npm.mk's
 # version detection doesn't read cleanly
-NPM_VER=		11.23.0
+NPM_VER=		12.24.0
 NPM_EXTRACT_WRKSRC=	${WRKSRC}/frontend
 
 # AI is off by default: the AI features (an AI provider set up in a group)
@@ -111,7 +117,7 @@ PGSQL_DESC=		PostgreSQL database support (default: SQLite)
 PGSQL_RUN_DEPENDS=	${PYTHON_PKGNAMEPREFIX}psycopg2>0:databases/py-psycopg2@${PY_FLAVOR}
 
 # short hash of the release tag, shown on the About page
-MEALIE_COMMIT=		0552eaa4a
+MEALIE_COMMIT=		8cc506baa
 
 post-patch:
 	@${REINPLACE_CMD} -e 's|^__version__ = .*|__version__ = "${DISTVERSIONFULL}"|' \

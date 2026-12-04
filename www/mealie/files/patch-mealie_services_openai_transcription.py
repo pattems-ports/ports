@@ -1,7 +1,7 @@
 -- yt-dlp is optional in the port (AI option): without it, offer no video
 -- import instead of failing with ImportError when a URL is checked.
 
---- mealie/services/openai/transcription.py.orig	2026-12-04 03:25:35 UTC
+--- mealie/services/openai/transcription.py.orig	2026-12-04 17:43:09 UTC
 +++ mealie/services/openai/transcription.py
 @@ -27,8 +27,12 @@ def get_yt_dlp_extractors() -> list:
  @functools.cache
