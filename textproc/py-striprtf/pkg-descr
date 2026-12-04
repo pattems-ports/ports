@@ -1,0 +1,2 @@
+striprtf converts Rich Text Format (RTF) documents to plain text. It is a
+small library with no dependencies, plus a striprtf command.

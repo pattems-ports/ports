@@ -1,0 +1,15 @@
+-- The ports tree has setuptools 63, which predates PEP 639 (setuptools 77):
+-- a license table instead of an SPDX string, no license-files.
+
+--- pyproject.toml.orig	2026-12-04 16:44:03 UTC
++++ pyproject.toml
+@@ -8,8 +8,7 @@ requires-python = ">=3.11"
+ description = "Simple & fast PDF generation for Python"
+ readme = "README.md"
+ requires-python = ">=3.11"
+-license = "LGPL-3.0-only"
+-license-files = ["LICENSE"]
++license = {text = "LGPL-3.0-only"}
+ 
+ authors = [
+   { name = "Olivier PLATHEY" },

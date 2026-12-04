@@ -1,0 +1,4 @@
+fpdf2 is a PDF creation library written in Python, the fork and successor
+of PyFPDF. It writes text with Unicode TrueType fonts, images, tables,
+HTML and Markdown, barcodes and more, with Pillow and fontTools as its
+only dependencies.

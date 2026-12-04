@@ -80,6 +80,16 @@ source = "pypi"
 name = "httpx-curl-cffi"
 changes = "https://github.com/vgavro/httpx-curl-cffi/releases/tag/v{version}"
 
+["print/py-fpdf2"]
+source = "pypi"
+name = "fpdf2"
+changes = "https://github.com/py-pdf/fpdf2/blob/{version}/CHANGELOG.md"
+
+["textproc/py-striprtf"]
+source = "pypi"
+name = "striprtf"
+changes = "https://github.com/joshy/striprtf/releases/tag/v{version}"
+
 ["www/mealie"]
 source = "github"
 repo = "mealie-recipes/mealie"

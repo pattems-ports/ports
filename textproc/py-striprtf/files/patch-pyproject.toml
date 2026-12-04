@@ -1,0 +1,13 @@
+-- The hatchling pin only keeps PyPI uploads at Metadata-Version 2.4; the
+-- ports tree's hatchling is 1.33.
+
+--- pyproject.toml.orig	2026-12-04 16:44:03 UTC
++++ pyproject.toml
+@@ -1,6 +1,6 @@
+ [build-system]
+ # hatchling 1.32+ emits Metadata-Version 2.5, which twine/PyPI reject (2.4 is the max accepted)
+-requires = ["hatchling>=1.21.0,<1.32"]
++requires = ["hatchling>=1.21.0"]
+ build-backend = "hatchling.build"
+ 
+ [project]
