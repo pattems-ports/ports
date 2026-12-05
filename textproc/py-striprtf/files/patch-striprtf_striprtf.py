@@ -2,6 +2,7 @@
 -- in this module; upstream's lives in the script striprtf/striprtf, which
 -- the sdist doesn't include, so the installed command fails to import.
 -- This is that main(), unchanged apart from the relative import.
+-- Drop once striprtf ships https://github.com/joshy/striprtf/pull/83.
 
 --- striprtf/striprtf.py.orig	2026-12-04 16:49:11 UTC
 +++ striprtf/striprtf.py
