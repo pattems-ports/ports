@@ -28,6 +28,7 @@ RUN_DEPENDS=	${PYNUMPY} \
 
 USES=		python
 # Not MASTER_SITES=PYPI: the PyPI sdist has no test suite
+# https://github.com/tanghaibao/goatools/issues/362
 USE_GITHUB=	yes
 GH_ACCOUNT=	tanghaibao
 USE_PYTHON=	autoplist concurrent pep517 pytest
