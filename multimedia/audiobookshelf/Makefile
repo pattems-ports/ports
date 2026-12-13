@@ -1,6 +1,6 @@
 PORTNAME=	audiobookshelf
 DISTVERSIONPREFIX=	v
-DISTVERSION=	2.38.0
+DISTVERSION=	2.39.0
 CATEGORIES=	multimedia audio www
 
 MAINTAINER=	patrick@crandol.com
