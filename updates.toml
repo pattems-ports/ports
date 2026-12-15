@@ -43,14 +43,14 @@ source = "github"
 repo = "advplyr/audiobookshelf"
 tag_prefix = "v"
 changes = "https://github.com/advplyr/audiobookshelf/releases/tag/v{version}"
-filed = { version = "2.38.0", bug = 299294, attachment = [278152, 278153] }
+filed = { version = "2.39.0", bug = 299294, attachment = [278908, 278909] }
 review_exclude = ["files/packagejsons/"]
 
 ["multimedia/audiobookshelf".user]
 name = "audiobookshelf"
 gecos = "Audiobookshelf Daemon"
 home = "/nonexistent"
-uid = 410
+uid = 414
 
 ["net-p2p/seerr"]
 source = "github"
