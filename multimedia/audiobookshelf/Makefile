@@ -15,7 +15,7 @@ LICENSE_FILE=	${WRKSRC}/LICENSE
 
 RUN_DEPENDS=	ffmpeg:multimedia/ffmpeg
 
-USES=		nodejs:24,build,run npm:npm python:build sqlite
+USES=		nodejs:build,run npm:npm python:build sqlite
 USE_GITHUB=	yes
 GH_ACCOUNT=	advplyr
 USE_RC_SUBR=	${PORTNAME}
