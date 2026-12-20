@@ -1,7 +1,7 @@
 PORTNAME=	goatools
-DISTVERSIONPREFIX=	v
 DISTVERSION=	1.6.10
 CATEGORIES=	biology python
+MASTER_SITES=	PYPI
 PKGNAMEPREFIX=	${PYTHON_PKGNAMEPREFIX}
 
 MAINTAINER=	patrick@crandol.com
@@ -27,13 +27,7 @@ RUN_DEPENDS=	${PYNUMPY} \
 		${PYTHON_PKGNAMEPREFIX}xlsxwriter>0:textproc/py-xlsxwriter@${PY_FLAVOR}
 
 USES=		python
-# Not MASTER_SITES=PYPI: the PyPI sdist has no test suite
-# https://github.com/tanghaibao/goatools/issues/362
-USE_GITHUB=	yes
-GH_ACCOUNT=	tanghaibao
 USE_PYTHON=	autoplist concurrent pep517 pytest
-
-MAKE_ENV=	SETUPTOOLS_SCM_PRETEND_VERSION=${DISTVERSION}
 
 # Only the test files that pass without network access; the rest of upstream's
 # suite, and the other tests of test_goea_local.py, download go-basic.obo and
