@@ -1,5 +1,7 @@
-TIMESTAMP = 1797202543
-SHA256 (audiobookshelf-2.39.0-node-modules.tar.gz) = f54e4ed4ee9c70c439a72a38a7d79e6c0d195d3a132516eaba36a835eda7424a
-SIZE (audiobookshelf-2.39.0-node-modules.tar.gz) = 89600445
-SHA256 (advplyr-audiobookshelf-v2.39.0_GH0.tar.gz) = c9fdeb5936cf1cc40f62f5372ecd3cec6ebd6214c18948136487fea5d5e42c40
-SIZE (advplyr-audiobookshelf-v2.39.0_GH0.tar.gz) = 5735409
+TIMESTAMP = 1797799254
+SHA256 (audiobookshelf-3.0.0/audiobookshelf-client-runtime.tar.gz) = 2d36d36e6ee435094feeb771043684b29fb0525bfb93b22218724d07505bd8c8
+SIZE (audiobookshelf-3.0.0/audiobookshelf-client-runtime.tar.gz) = 15242864
+SHA256 (audiobookshelf-3.0.0/audiobookshelf-3.0.0-node-modules.tar.gz) = d24bd00f068be6a51a57a26747118c1bdf96411141c223e387f7d73c3ae5f857
+SIZE (audiobookshelf-3.0.0/audiobookshelf-3.0.0-node-modules.tar.gz) = 23868290
+SHA256 (audiobookshelf-3.0.0/advplyr-audiobookshelf-v3.0.0_GH0.tar.gz) = ff99b6d47b8c2323ecb3f2dad31e0e1357c23b27d26c19c66eae41bbc2751852
+SIZE (audiobookshelf-3.0.0/advplyr-audiobookshelf-v3.0.0_GH0.tar.gz) = 2249042

@@ -26,4 +26,14 @@ Run "service audiobookshelf describe" or read the comments in
 you change audiobookshelf_logfile.
 EOM
 }
+{ type: upgrade
+  maximum_version: "3.0.0"
+  message: <<EOM
+audiobookshelf 3.0 no longer accepts the legacy per-user API tokens.
+Apps and scripts that use one need an API key instead.
+
+The web client now runs from a copy in /var/db/audiobookshelf/client-react
+(below audiobookshelf_dir), which the rc script refreshes on start.
+EOM
+}
 ]
