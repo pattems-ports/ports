@@ -2,6 +2,9 @@ PORTNAME=	audiobookshelf
 DISTVERSIONPREFIX=	v
 DISTVERSION=	2.39.0
 CATEGORIES=	multimedia audio www
+MASTER_SITES=	https://github.com/audiobookshelf/audiobookshelf-client-react/releases/download/v${CLIENT_VERSION}/:client
+DISTFILES=	audiobookshelf-client-runtime.tar.gz:client
+DIST_SUBDIR=	${PORTNAME}-${DISTVERSION}
 
 MAINTAINER=	patrick@crandol.com
 COMMENT=	Self-hosted audiobook and podcast server
@@ -10,9 +13,6 @@ WWW=		https://www.audiobookshelf.org/
 LICENSE=	GPLv3
 LICENSE_FILE=	${WRKSRC}/LICENSE
 
-ONLY_FOR_ARCHS=		amd64
-ONLY_FOR_ARCHS_REASON=	client build needs lightningcss and tailwindcss-oxide, which ship native binaries only for freebsd-x64
-
 RUN_DEPENDS=	ffmpeg:multimedia/ffmpeg
 
 USES=		nodejs:24,build,run npm:npm python:build sqlite
@@ -20,7 +20,7 @@ USE_GITHUB=	yes
 GH_ACCOUNT=	advplyr
 USE_RC_SUBR=	${PORTNAME}
 
-MAKE_ENV+=	NUXT_TELEMETRY_DISABLED=1
+CLIENT_VERSION=	1.0.1
 
 BINARY_ALIAS=	python=${PYTHON_CMD}
 SUB_FILES=	newsyslog.conf pkg-message
@@ -42,7 +42,6 @@ NUNICODE_DESC=		Accent- and case-insensitive search (libnusqlite3 SQLite extensi
 NUNICODE_RUN_DEPENDS=	${LOCALBASE}/lib/libnusqlite3.so:databases/libnusqlite3
 
 do-build:
-	cd ${WRKSRC}/client && ${SETENV} ${MAKE_ENV} npm run generate
 	cd ${WRKSRC} && ${SETENV} ${MAKE_ENV} npm run build:server
 	# build the sqlite3 binding against databases/sqlite3 instead of the
 	# bundled amalgamation; node-gyp passes --sqlite through as a gyp variable
@@ -64,11 +63,11 @@ post-build:
 	${FIND} ${WRKSRC}/node_modules -type d -empty -delete
 
 do-install:
-	@${MKDIR} ${STAGEDIR}${APPDIR}/client
+	@${MKDIR} ${STAGEDIR}${APPDIR}/client-react
 	${INSTALL_DATA} ${WRKSRC}/package.json ${STAGEDIR}${APPDIR}
 	cd ${WRKSRC} && ${COPYTREE_SHARE} "dist-server node_modules" \
 		${STAGEDIR}${APPDIR}
-	cd ${WRKSRC}/client && ${COPYTREE_SHARE} dist ${STAGEDIR}${APPDIR}/client
+	cd ${WRKDIR}/client-react && ${COPYTREE_SHARE} . ${STAGEDIR}${APPDIR}/client-react
 	${STRIP_CMD} \
 		${STAGEDIR}${APPDIR}/node_modules/sqlite3/build/Release/node_sqlite3.node
 	@${MKDIR} ${STAGEDIR}${PREFIX}/etc/newsyslog.conf.d

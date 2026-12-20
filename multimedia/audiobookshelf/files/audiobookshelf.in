@@ -56,7 +56,8 @@ audiobookshelf_env="${audiobookshelf_env} \
 	METADATA_PATH=${audiobookshelf_metadata} \
 	FFMPEG_PATH=%%LOCALBASE%%/bin/ffmpeg \
 	FFPROBE_PATH=%%LOCALBASE%%/bin/ffprobe \
-	SKIP_BINARIES_CHECK=1"
+	SKIP_BINARIES_CHECK=1 \
+	REACT_CLIENT_PATH=${audiobookshelf_dir}/client-react"
 if [ -r %%LOCALBASE%%/lib/libnusqlite3.so ]; then
 	audiobookshelf_env="${audiobookshelf_env} \
 		NUSQLITE3_PATH=%%LOCALBASE%%/lib/libnusqlite3.so"
@@ -73,6 +74,15 @@ audiobookshelf_precmd()
 		${audiobookshelf_dir} ${audiobookshelf_config} ${audiobookshelf_metadata}
 	install -d -o ${audiobookshelf_user} -g ${audiobookshelf_group} -m 755 \
 		/var/run/${name}
+	# The web client rewrites its build for ROUTER_BASE_PATH on every
+	# start, so it runs from a writable copy of the packaged one.
+	_src=%%APPDIR%%/client-react
+	_dst=${audiobookshelf_dir}/client-react
+	if ! cmp -s ${_src}/.next/BUILD_ID ${_dst}/.next/BUILD_ID 2>/dev/null; then
+		rm -rf ${_dst}
+		cp -Rp ${_src} ${_dst}
+		chown -R ${audiobookshelf_user}:${audiobookshelf_group} ${_dst}
+	fi
 	if [ ! -e ${audiobookshelf_logfile} ]; then
 		install -o ${audiobookshelf_user} -g ${audiobookshelf_group} -m 640 \
 			/dev/null ${audiobookshelf_logfile}
