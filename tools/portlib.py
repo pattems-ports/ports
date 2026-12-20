@@ -39,6 +39,12 @@ def load_config():
                 or not re.fullmatch(r'(@[a-z0-9._-]+/)?[a-z0-9._-]+', p) for k, p in lv.items()):
             raise SystemExit(f'updates.toml: {origin}: lock_versions must map Makefile '
                              f'variables to npm package names')
+        pv = c.get('package_json_versions', {})
+        if not isinstance(pv, dict) or any(
+                not re.fullmatch(r'[A-Z][A-Z0-9_]*', k) or not isinstance(p, str)
+                or not re.fullmatch(r'[A-Za-z0-9_-]+', p) for k, p in pv.items()):
+            raise SystemExit(f'updates.toml: {origin}: package_json_versions must map Makefile '
+                             f'variables to top-level package.json keys')
         u = c.get('user')
         if u is not None:
             if not USER_RE.match(u.get('name', '')):

@@ -87,6 +87,21 @@ def lock_version(port, pkg):
     return found.pop()
 
 
+def package_json_version(port, key):
+    """A top-level version value in files/packagejsons/package.json, without a
+    leading "v" (e.g. "clientReactRelease": "v1.0.1" -> 1.0.1)."""
+    path = os.path.join(port, 'files', 'packagejsons', 'package.json')
+    if not os.path.exists(path):
+        raise SystemExit('package_json_versions: no files/packagejsons/package.json')
+    value = json.loads(portlib.read(path)).get(key)
+    if not isinstance(value, str):
+        raise SystemExit(f'package_json_versions: package.json has no string {key!r}')
+    value = value[1:] if value.startswith('v') else value
+    if not portlib.VERSION_RE.match(value):
+        raise SystemExit(f'package_json_versions: {key} is {value!r}, not a version')
+    return value
+
+
 def main(origin, version, test=False):
     cfg = portlib.load_config()
     if origin not in cfg:
@@ -111,20 +126,27 @@ def main(origin, version, test=False):
         mk = re.sub(r'^PORTREVISION=[ \t]*\S+\n', '', mk, flags=re.M)
         portlib.write(mk_path, mk)
     refreshed = refresh_packagejsons(c, version, port)
-    # Makefile variables that follow a package in the lockfile (a distfile
-    # that must match it, e.g. NEXT_VERSION for @next/swc-wasm-nodejs).
+    # Makefile variables that follow the release: a package in the lockfile
+    # (a distfile that must match it, e.g. NEXT_VERSION for
+    # @next/swc-wasm-nodejs), or a version pinned in package.json (e.g.
+    # CLIENT_VERSION for audiobookshelf's clientReactRelease).
+    follow = [(var, lock_version(port, pkg), f'{pkg} in the lockfile', 'lock_versions')
+              for var, pkg in c.get('lock_versions', {}).items()]
+    follow += [(var, package_json_version(port, key), f'{key} in package.json',
+                'package_json_versions')
+               for var, key in c.get('package_json_versions', {}).items()]
     bumped = []
-    if c.get('lock_versions'):
+    if follow:
         mk = portlib.read(mk_path)
-        for var, pkg in c['lock_versions'].items():
-            want, have = lock_version(port, pkg), portlib.var(mk, var)
+        for var, want, src, setting in follow:
+            have = portlib.var(mk, var)
             if have is None:
-                raise SystemExit(f'lock_versions: the Makefile sets no {var}')
+                raise SystemExit(f'{setting}: the Makefile sets no {var}')
             if want != have:
                 if test:
-                    raise SystemExit(f'--test: {var} is {have}, the lockfile has {pkg} {want}')
+                    raise SystemExit(f'--test: {var} is {have}, {src} says {want}')
                 mk = portlib.set_var(mk, var, want)
-                bumped.append(f'- {var}: {have} -> {want} ({pkg} in the lockfile)')
+                bumped.append(f'- {var}: {have} -> {want} ({src})')
         portlib.write(mk_path, mk)
     url = portlib.changes_url(c, version)
     msg = [f'{origin}: Update to {version}']

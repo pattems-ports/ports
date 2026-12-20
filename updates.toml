@@ -14,6 +14,11 @@
 #   review_exclude  optional paths inside the port (e.g.
 #               ["files/packagejsons/"]): the update job also makes the
 #               ports patch without them, as a second attachment for review
+#   lock_versions  optional { VAR = "npm-package" }: keep Makefile VAR at
+#               the package's version in files/packagejsons' lockfile
+#   package_json_versions  optional { VAR = "key" }: keep Makefile VAR at
+#               a version pinned in files/packagejsons/package.json's
+#               top-level "key" (a leading "v" is dropped)
 #   [<origin>.user]  a user and group the port adds to UIDs/GIDs:
 #               name, gecos, home; uid = the number once it is filed
 #               (tools/tree-edits.py picks one while there is none)
@@ -45,6 +50,8 @@ tag_prefix = "v"
 changes = "https://github.com/advplyr/audiobookshelf/releases/tag/v{version}"
 filed = { version = "2.39.0", bug = 299294, attachment = [278908, 278909] }
 review_exclude = ["files/packagejsons/"]
+# 3.0.0+: the web client is a separate release (the CLIENT_VERSION distfile)
+package_json_versions = { CLIENT_VERSION = "clientReactRelease" }
 
 ["multimedia/audiobookshelf".user]
 name = "audiobookshelf"
