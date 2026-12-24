@@ -1,5 +1,5 @@
 PORTNAME=	ingredient-parser-nlp
-DISTVERSION=	2.10.0
+DISTVERSION=	2.11.0
 CATEGORIES=	textproc python
 MASTER_SITES=	PYPI \
 		https://raw.githubusercontent.com/nltk/nltk_data/${NLTK_DATA_COMMIT}/packages/taggers/:nltk
