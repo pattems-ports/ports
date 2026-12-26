@@ -43,6 +43,17 @@ source = "pypi"
 name = "WSGIProxy2"
 changes = "https://github.com/gawel/WSGIProxy2/blob/{version}/CHANGES.rst"
 
+["science/py-typedunits"]
+source = "github"
+repo = "quantumlib/TypedUnits"
+tag_prefix = "v"
+changes = "https://github.com/quantumlib/TypedUnits/releases/tag/v{version}"
+
+["www/py-django_compressor"]
+source = "pypi"
+name = "django-compressor"
+changes = "https://django-compressor.readthedocs.io/en/stable/changelog.html"
+
 ["multimedia/audiobookshelf"]
 source = "github"
 repo = "advplyr/audiobookshelf"
