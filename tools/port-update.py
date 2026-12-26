@@ -35,7 +35,9 @@ def check_exists(c, version):
             portlib.http_json(f'https://api.github.com/repos/{c["repo"]}/releases/tags/'
                               f'{portlib.tag(c, version)}')
     except urllib.error.HTTPError as e:
-        raise SystemExit(f'{version} is not released on {c["source"]} ({e.code})')
+        if e.code == 404:
+            raise SystemExit(f'{version} is not released on {c["source"]}')
+        raise SystemExit(f'cannot check {version} on {c["source"]}: HTTP {e.code} {e.reason}')
 
 
 def refresh_packagejsons(c, version, port):

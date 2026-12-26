@@ -90,6 +90,9 @@ jobs:
 
       - name: Bump the version
         id: update
+        env:
+          # Unauthenticated GitHub API calls from runners hit the shared rate limit (403).
+          GH_TOKEN: ${{ github.token }}
         run: |
           # Its key=value outputs also go to port-info.env, for the VM steps.
           if [ "$TEST" = true ] && [ "$FILE" = true ]; then
