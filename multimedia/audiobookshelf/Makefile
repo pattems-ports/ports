@@ -1,6 +1,6 @@
 PORTNAME=	audiobookshelf
 DISTVERSIONPREFIX=	v
-DISTVERSION=	3.0.0
+DISTVERSION=	3.0.1
 CATEGORIES=	multimedia audio www
 MASTER_SITES=	https://github.com/audiobookshelf/audiobookshelf-client-react/releases/download/v${CLIENT_VERSION}/:client
 DISTFILES=	audiobookshelf-client-runtime.tar.gz:client
@@ -15,12 +15,12 @@ LICENSE_FILE=	${WRKSRC}/LICENSE
 
 RUN_DEPENDS=	ffmpeg:multimedia/ffmpeg
 
-USES=		cpe nodejs:build,run npm:npm python:build sqlite
+USES=		nodejs:build,run npm:npm python:build sqlite
 USE_GITHUB=	yes
 GH_ACCOUNT=	advplyr
 USE_RC_SUBR=	${PORTNAME}
 
-CLIENT_VERSION=	1.0.1
+CLIENT_VERSION=	1.1.0
 
 BINARY_ALIAS=	python=${PYTHON_CMD}
 SUB_FILES=	newsyslog.conf pkg-message
