@@ -1,5 +1,6 @@
 # origin	ports-main tree	ports-main commit (written by tools/check.py)
 biology/py-goatools	f856364443267b19b95be7158290371562a64d45	a78323ecec44
 science/py-typedunits	c6f5e66662dcbd2596237961bb3acb391a193be0	458c3a27533a
+www/py-django_compressor	c89a5a451b3185bb651ee765a00e3fa6ae908f86	458c3a27533a
 www/py-flask-assets	306ffe1353023a8ea0bd609498909926d1c4013f	343608b7e53c
 www/py-wsgiproxy2	7cd35ffcdced9f1f235d8d6256e34fec58505f7b	343608b7e53c
