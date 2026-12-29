@@ -31,7 +31,7 @@
 source = "pypi"
 name = "goatools"
 changes = "https://github.com/tanghaibao/goatools/commits/v{version}"
-filed = { version = "1.6.11", bug = 302309, attachment = 279534 }
+filed = { version = "1.6.12", bug = 302309, attachment = 279848 }
 
 ["www/py-flask-assets"]
 source = "pypi"
