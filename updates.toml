@@ -30,8 +30,8 @@
 ["biology/py-goatools"]
 source = "pypi"
 name = "goatools"
-changes = "https://github.com/tanghaibao/goatools/releases/tag/v{version}"
-filed = { version = "1.6.9", bug = 300515 }
+changes = "https://github.com/tanghaibao/goatools/commits/v{version}"
+filed = { version = "1.6.11", bug = 302309, attachment = 279534 }
 
 ["www/py-flask-assets"]
 source = "pypi"
