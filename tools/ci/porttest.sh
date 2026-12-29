@@ -39,8 +39,15 @@ if ! nonet make -C "/usr/ports/$ORIGIN" -n do-test > /dev/null 2>&1; then
 	exit 0
 fi
 
+# Point the jail's own ports repo at latest. 14.x calls it FreeBSD, 15.x
+# FreeBSD-ports; a repo under any other name would leave quarterly enabled
+# beside it.
+repo=FreeBSD
+if net grep -q '^FreeBSD-ports:' /etc/pkg/FreeBSD.conf; then
+	repo=FreeBSD-ports
+fi
 net mkdir -p /usr/local/etc/pkg/repos
-net sh -c "echo 'FreeBSD: { url: \"pkg+https://pkg.FreeBSD.org/FreeBSD:$major:amd64/latest\", mirror_type: \"srv\", enabled: yes }' > /usr/local/etc/pkg/repos/FreeBSD.conf"
+net sh -c "echo '$repo: { url: \"pkg+https://pkg.FreeBSD.org/FreeBSD:$major:amd64/latest\", mirror_type: \"srv\", enabled: yes }' > /usr/local/etc/pkg/repos/FreeBSD.conf"
 net env ASSUME_ALWAYS_YES=yes pkg bootstrap -f >> "$log" 2>&1
 
 # Dependency origins (pattern:origin[@flavor][:target]) -> package names.
