@@ -1,5 +1,5 @@
 PORTNAME=	goatools
-DISTVERSION=	1.6.11
+DISTVERSION=	1.6.12
 CATEGORIES=	biology python
 MASTER_SITES=	PYPI
 PKGNAMEPREFIX=	${PYTHON_PKGNAMEPREFIX}
@@ -31,7 +31,8 @@ USE_PYTHON=	autoplist concurrent pep517 pytest
 # Only the test files that pass without network access; the rest of upstream's
 # suite, and the other tests of test_goea_local.py, download go-basic.obo and
 # annotation files from the Internet.
-TEST_ARGS=	tests/test_combine_nt_lists.py \
+TEST_ARGS=	tests/test_anno_several_namespaces.py \
+		tests/test_combine_nt_lists.py \
 		tests/test_david_nts.py \
 		tests/test_dict_items_indexing.py \
 		tests/test_fold_enrichment.py \
@@ -46,11 +47,13 @@ TEST_ARGS=	tests/test_combine_nt_lists.py \
 		tests/test_gpad_versions.py \
 		tests/test_i145_blank_goids.py \
 		tests/test_i339_silent_init.py \
+		tests/test_i371_relationship_cycles.py \
 		tests/test_i92_relationship_parentchild.py \
 		tests/test_id_mismatch_errors.py \
 		tests/test_multiple_testing.py \
 		tests/test_obographs.py \
 		tests/test_parents_ancestors.py \
+		tests/test_write_dag.py \
 		tests/test_write_hier.py
 
 NO_ARCH=	yes
