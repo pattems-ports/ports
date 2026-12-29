@@ -37,7 +37,9 @@ every tree they use, and the ports patch carries those edits.
   14.4 as of 2026-12, read from the package repos by
   `tools/ci/builders.sh`), on the tree those packages were built from
   (`tools/ci/testport.sh`, which also runs on any FreeBSD machine with
-  poudriere), lists the direct dependents (not built), and opens a pull
+  poudriere), runs `make test` there if the port has a test target
+  (`tools/ci/porttest.sh`: poudriere testport doesn't), lists the direct
+  dependents (not built), and opens a pull
   request with the results and a draft for Bugzilla. The patch is attached
   to a release named `<cat>-<port>-<version>`.
 

@@ -26,6 +26,34 @@ def jails(results):
     return out
 
 
+def tests(results, tested):
+    """make test (tools/ci/porttest.sh) per jail: (bullet line or None,
+    True if it ran and passed on every jail, {jail: test-result.txt})."""
+    res = {j: text(f'{results}/testport-{j}/{j}-test-result.txt') for j, _ in tested}
+    res = {j: t for j, t in res.items() if t}
+    if not res:
+        return None, False, res
+    if all('no test target' in t for t in res.values()):
+        return '- `make test`: the port has no test target', False, res
+    rel = dict(tested)
+    ok = [j for j, t in res.items() if 'make test exit 0 ' in t]
+    bad = [j for j in res if j not in ok]
+    if not bad and len(ok) == len(tested):
+        m = re.search(r'(\d+ passed[^=]*?) in [\d.]+s', res[ok[0]])
+        return ('- `make test`: passed on ' + ' and '.join(rel[j].split('-')[0] for j in ok)
+                + (f' ({m.group(1).strip().rstrip(",")})' if m else '')), True, res
+    rels = lambda js: ' and '.join(rel[j].split('-')[0] for j in js)  # noqa: E731
+    parts = []
+    if bad:
+        parts.append(f'**FAILED** on {rels(bad)} (see below and the run)')
+    if ok:
+        parts.append(f'passed on {rels(ok)}')
+    notrun = [j for j, _ in tested if j not in res]
+    if notrun:
+        parts.append(f'not run on {rels(notrun)} (testport failed)')
+    return '- `make test`: ' + '; '.join(parts), False, res
+
+
 def text(path, default=''):
     try:
         return portlib.read(path).rstrip('\n')
@@ -69,6 +97,9 @@ def main(results):
         b[0] += ' Not in the ports tree yet: the ports patch adds it.'
     b.append('- `poudriere testport -b latest`: ' +
              (f'passed on {on}' if passed else '**FAILED** (see below and the run)'))
+    test_line, tests_passed, test_res = tests(results, tested)
+    if test_line:
+        b.append(test_line)
     if deps:
         b.append(f'- Direct dependents (not built): {", ".join(deps)}')
     if diff is not None:
@@ -79,6 +110,8 @@ def main(results):
     b += ['', '```']
     for jail, _ in tested:
         b.append(text(f'{results}/testport-{jail}/{jail}-result.txt', f'{jail}: no result'))
+        if jail in test_res:
+            b.append(test_res[jail])
         b.append('')
     b += ['portlint -AC:', text(f'{results}/port/portlint.txt', 'no portlint output'), '```']
 
@@ -93,7 +126,8 @@ def main(results):
         dep_line = f'No ports depend on {origin}.'
     else:
         dep_line = ''
-    tested_lines = [f'Tested: poudriere testport on {" and ".join(r for _, r in tested)} amd64',
+    how = 'poudriere testport and make test' if tests_passed else 'poudriere testport'
+    tested_lines = [f'Tested: {how} on {" and ".join(r for _, r in tested)} amd64',
                     f'({e["RUN_URL"]}).'] + ([dep_line] if dep_line else [])
     what = f'{origin} {version}' if new_port else f'{origin}: Update to {version}'
     b += ['', '### Draft for Bugzilla', '']
